@@ -1,0 +1,65 @@
+from google import genai
+from app.config import settings
+import time
+from google.genai import errors
+
+client = genai.Client(api_key=settings.gemini_api_key)
+
+
+def call_with_retry(make_call, attempts: int = 4):
+    delay = 2.0
+    for attempt in range(attempts):
+        try:
+            return make_call()
+        except (errors.ServerError, errors.ClientError) as e:
+            transient = getattr(e, "code", None) in (429, 503)
+            if not transient or attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+            delay *= 2
+
+
+def summarize(text: str) -> str:
+    prompt = F"Summarize this in 2-3 clear sentenxes:\n\n{text}"
+    resp = call_with_retry(lambda: client.models.generate_content(
+        model=settings.gen_model, contents=prompt))
+    return resp.text.strip()
+
+
+def generate_tags(text: str) -> list[str]:
+    resp = call_with_retry(lambda: client.models.generate_content(
+        model=settings.gen_model, contents=f"Generate 3-5 short lowercase topic tags for this text:\n\n{text}",
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": list[str],
+        }))
+
+    return resp.parsed
+
+
+def embed(text: str) -> list[float]:
+    resp = call_with_retry(lambda: client.models.embed_content(
+        model=settings.embed_model,
+        contents=text
+    ))
+
+    return resp.embeddings[0].values
+
+
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = sum(x * x for x in a) ** 0.5
+    norm_b = sum(y * y for y in b) ** 0.5
+    return dot / (norm_a * norm_b)
+
+
+def answer_question(question: str, contexts: list[str]) -> str:
+    context_block = "\n\n---\n\n".join(contexts)
+    prompt = (
+        "Answer the question using ONLY the context below. "
+        "If the answer isn't the context, say you don't know.\n\n"
+        f"CONTEXT:\n{context_block}\n\nQUESTION: {question}"
+    )
+    resp = call_with_retry(lambda: client.models.generate_content(
+        model=settings.gen_model, contents=prompt))
+    return resp.text.strip()
