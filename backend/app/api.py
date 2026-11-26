@@ -53,13 +53,35 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
     return dot / (norm_a * norm_b)
 
 
-def answer_question(question: str, contexts: list[str]) -> str:
+def _build_prompt(question:str, contexts: list[str]) -> str:
     context_block = "\n\n---\n\n".join(contexts)
     prompt = (
         "Answer the question using ONLY the context below. "
         "If the answer isn't the context, say you don't know.\n\n"
         f"CONTEXT:\n{context_block}\n\nQUESTION: {question}"
     )
+    return prompt
+
+
+def answer_question(question: str, contexts: list[str]) -> str:
+    prompt = _build_prompt(question, contexts)
     resp = call_with_retry(lambda: client.models.generate_content(
         model=settings.gen_model, contents=prompt))
     return resp.text.strip()
+
+
+def get_first(prompt):
+    stream = client.models.generate_content_stream(model=settings.gen_model, contents=prompt)
+    first = next(iter(stream), None)
+    return stream, first
+
+
+def answer_question_stream(question: str, contexts: list[str]):
+    prompt = _build_prompt(question, contexts)
+    stream, first = call_with_retry(lambda: get_first(prompt))
+    if first and first.text:
+        yield first.text    
+    for chunk in stream:
+        if chunk.text:
+            yield chunk.text
+        

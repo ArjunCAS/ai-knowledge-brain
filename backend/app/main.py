@@ -14,7 +14,6 @@ from app.db import add_item, init_db, list_items
 from app.models import Item, ItemCreate
 from app.api import summarize, generate_tags, embed, cosine_similarity, answer_question
 
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()                # create tables on startup
@@ -96,4 +95,4 @@ def ask(q: str, k: int = 3):
     scored.sort(key=lambda pair: pair[0], reverse=True)
     top = [item for _, item in scored[:k]]
     answer = answer_question(q, [item.content for item in top])
-    return {"answer": answer, "sourses": [item.title for item in top]}
+    return {"answer": answer, "sources": [item.title for item in top]}
