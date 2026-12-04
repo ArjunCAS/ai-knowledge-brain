@@ -3,6 +3,7 @@
 One place for all config (instead of scattered os.getenv calls): testable,
 documented, and easy to swap later.
 """
+
 import os
 
 from dotenv import load_dotenv
@@ -15,6 +16,7 @@ class Settings:
         self.gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
         self.gen_model: str = os.getenv("GEMINI_GEN_MODEL", "gemini-2.5-flash")
         self.embed_model: str = os.getenv("GEMINI_EMBED_MODEL", "text-embedding-004")
+        self.database_url: str = os.getenv("DATABASE_URL", "sqlite:///brain.db")
 
     @property
     def gemini_configured(self) -> bool:
