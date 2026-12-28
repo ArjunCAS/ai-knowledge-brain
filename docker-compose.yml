@@ -1,0 +1,10 @@
+# Same database as devdb/, for machines that have Docker. Either one works; both use port 5433.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["5433:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+volumes:
+  pgdata:

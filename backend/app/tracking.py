@@ -1,13 +1,14 @@
-"""LLM observability: record every Gemini call (time, tokens, errors) in the llmcall table.
+"""LLM observability: record every model call (time, tokens, errors) in the llmcall table.
 
 Usage:
-    with track("summarize", settings.gen_model, prompt) as call:
+    with track("enrich", model, prompt, space="demo") as call:
         resp = client.models.generate_content(...)
         call.record_usage(resp)
         call.response = resp.text
 """
 
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from statistics import quantiles
 
@@ -22,6 +23,7 @@ class Call:
     def __init__(self) -> None:
         self._start = time.perf_counter()
         self._parts: list[str] = []
+        self.latency_ms: int | None = None
         self.first_token_ms: int | None = None
         self.input_tokens: int | None = None
         self.output_tokens: int | None = None
@@ -29,7 +31,7 @@ class Call:
         self.response: str | None = None
 
     def record_usage(self, resp) -> None:
-        """Copy token counts from a Gemini response (or a streaming chunk) if present."""
+        """Copy token counts from a response (or a streaming chunk) if present."""
         usage = getattr(resp, "usage_metadata", None)
         if usage is None:
             return
@@ -41,42 +43,47 @@ class Call:
     def add_text(self, piece: str) -> None:
         """Streaming: note when the first text arrived and keep the pieces."""
         if self.first_token_ms is None:
-            self.first_token_ms = self._elapsed_ms()
+            self.first_token_ms = self.elapsed_ms()
         self._parts.append(piece)
 
-    def _elapsed_ms(self) -> int:
+    def text(self) -> str | None:
+        return self.response if self.response is not None else ("".join(self._parts) or None)
+
+    def elapsed_ms(self) -> int:
         return int((time.perf_counter() - self._start) * 1000)
 
 
 @contextmanager
-def track(operation: str, model: str, prompt: str | None = None):
+def track(operation: str, model: str, prompt: str | None = None, space: str | None = None) -> Iterator[Call]:
     call = Call()
     error: str | None = None
     try:
         yield call
     except BaseException as e:
-        # GeneratorExit = the browser closed a stream early; not a Gemini failure.
+        # GeneratorExit = the browser closed a stream early; not a model failure.
         error = "client disconnected" if isinstance(e, GeneratorExit) else f"{type(e).__name__}: {e}"[:300]
         raise
     finally:
-        response = call.response if call.response is not None else ("".join(call._parts) or None)
+        call.latency_ms = call.elapsed_ms()
+        keep_text = settings.log_llm_text
         row = LlmCall(
             operation=operation,
+            space=space,
             model=model,
-            latency_ms=call._elapsed_ms(),
+            latency_ms=call.latency_ms,
             first_token_ms=call.first_token_ms,
             input_tokens=call.input_tokens,
             output_tokens=call.output_tokens,
             thinking_tokens=call.thinking_tokens,
             ok=error is None,
             error=error,
-            prompt=prompt if settings.log_llm_text else None,
-            response=response if settings.log_llm_text else None,
+            prompt=prompt if keep_text else None,
+            response=call.text() if keep_text else None,
         )
         try:
             add_llm_call(row)
         except Exception as log_error:  # logging must never break the request
-            print(f"[tracking] could not save llm call: {log_error}")
+            print(f"[tracking] could not save llm call: {type(log_error).__name__}")
 
 
 def _avg(values: list[int | None]) -> int | None:
@@ -124,6 +131,7 @@ def llm_stats() -> dict:
         {
             "at": r.created_at.isoformat(timespec="seconds"),
             "operation": r.operation,
+            "space": r.space,
             "latency_ms": r.latency_ms,
             "first_token_ms": r.first_token_ms,
             "in": r.input_tokens,

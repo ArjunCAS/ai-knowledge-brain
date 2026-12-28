@@ -17,3 +17,14 @@ dist/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Local Postgres (devdb)
+devdb/data/
+
+# Eval embedding cache
+backend/evals/cache/
+
+# Test and tool caches
+.pytest_cache/
+.ruff_cache/
+devdb/*.log

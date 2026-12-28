@@ -3,6 +3,8 @@ uvicorn[standard]
 python-dotenv
 pydantic
 sqlmodel
+pg8000
+pgvector
 httpx
 beautifulsoup4
 google-genai
