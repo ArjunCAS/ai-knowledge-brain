@@ -1,0 +1,15 @@
+**/.env
+**/node_modules
+**/__pycache__
+**/*.db
+.git
+.github
+.venv
+.vscode
+.ruff_cache
+devdb
+frontend/dist
+frontend/.angular
+backend/tests
+backend/evals
+backend/.pytest_cache
