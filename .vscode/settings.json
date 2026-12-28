@@ -1,0 +1,26 @@
+{
+  // Use the project's virtual environment, so suggestions know fastapi, sqlmodel, google-genai.
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+
+  // The code imports `app.*` from inside backend/, so tell Pylance to look there.
+  "python.analysis.extraPaths": ["backend"],
+
+  // Red/yellow squiggles for undefined names, wrong argument types, missing imports.
+  "python.analysis.typeCheckingMode": "basic",
+
+  // Typing a name like StreamingResponse offers to add its import.
+  "python.analysis.autoImportCompletions": true,
+
+  "[python]": {
+    // Ruff fixes spacing, blank lines, quotes and line length every time you save.
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    // Sort imports on save (stdlib, then third-party, then app.*).
+    "editor.codeActionsOnSave": {
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true
+}
