@@ -73,6 +73,13 @@ class LlmCall(SQLModel, table=True):
     response: Optional[str] = None
 
 
+class Setting(SQLModel, table=True):
+    """Small facts the app keeps about itself, such as which demo notes are loaded."""
+
+    key: str = Field(primary_key=True)
+    value: str
+
+
 class ItemCreate(SQLModel):
     """What clients send to POST /api/items: a note needs content, a url needs source."""
 

@@ -1,0 +1,55 @@
+:host {
+  overflow: auto;
+  padding: clamp(16px, 3vh, 36px) var(--pad) 64px;
+}
+
+h1 {
+  font-size: clamp(28px, 2.7vw, 40px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+p {
+  margin: 14px 0 28px;
+  color: var(--soft);
+}
+
+.problem {
+  color: var(--bad);
+}
+
+.wrap {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  text-align: right;
+  padding: 11px 0 11px 32px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+thead th {
+  font-weight: 500;
+  color: var(--soft);
+  white-space: normal;
+  vertical-align: bottom;
+  max-width: 11ch;
+}
+
+th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+
+.bad {
+  color: var(--bad);
+  font-weight: 600;
+}

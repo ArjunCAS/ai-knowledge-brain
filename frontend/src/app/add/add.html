@@ -1,0 +1,38 @@
+<form (ngSubmit)="save()">
+  <h1>Add a note</h1>
+  <label for="text">Write or paste text, or paste a link to save the page behind it</label>
+  <textarea
+    id="text"
+    class="field"
+    name="text"
+    rows="12"
+    maxlength="100000"
+    required
+    autofocus
+    [(ngModel)]="text"
+  ></textarea>
+
+  <label for="title">Title, if you want to choose it yourself</label>
+  <input
+    id="title"
+    class="field"
+    name="title"
+    maxlength="200"
+    autocomplete="off"
+    [(ngModel)]="title"
+  />
+
+  @if (problem()) {
+    <p class="problem" role="alert">{{ problem() }}</p>
+  }
+  <div class="actions">
+    <button class="primary" [disabled]="busy() || !text().trim()">
+      @if (busy()) {
+        {{ isLink() ? 'Reading the page' : 'Saving' }}
+      } @else {
+        {{ isLink() ? 'Save page' : 'Save note' }}
+      }
+    </button>
+    <p>It gets a summary and tags, and you can ask about it straight away.</p>
+  </div>
+</form>

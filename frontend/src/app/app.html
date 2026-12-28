@@ -1,0 +1,51 @@
+<header>
+  <a class="brand" routerLink="/">Knowledge Brain</a>
+  <nav aria-label="Main">
+    <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">Ask</a>
+    <a routerLink="/notes" routerLinkActive="on">Notes</a>
+    @if (session.signedIn()) {
+      <a routerLink="/add" routerLinkActive="on">Add a note</a>
+      <a routerLink="/usage" routerLinkActive="on">Usage</a>
+    }
+  </nav>
+  <div class="who">
+    @if (session.signedIn()) {
+      <div class="switch" role="group" aria-label="Which notes to use">
+        <button [attr.aria-pressed]="session.isPrivate()" (click)="session.space.set('private')">
+          My notes
+        </button>
+        <button [attr.aria-pressed]="!session.isPrivate()" (click)="session.space.set('demo')">
+          Sample notes
+        </button>
+      </div>
+      <button class="quiet" (click)="signOut()">Sign out</button>
+    } @else if (session.privateEnabled()) {
+      <button class="quiet" (click)="openSignIn()">Sign in</button>
+    }
+  </div>
+</header>
+
+<router-outlet />
+
+<dialog #signInDialog aria-labelledby="sign-in-title">
+  <form (ngSubmit)="signIn()">
+    <h2 id="sign-in-title">Open your private brain</h2>
+    <label for="passcode">Passcode</label>
+    <input
+      id="passcode"
+      class="field"
+      name="passcode"
+      type="password"
+      autocomplete="current-password"
+      required
+      [(ngModel)]="passcode"
+    />
+    @if (problem()) {
+      <p class="problem" role="alert">{{ problem() }}</p>
+    }
+    <div class="actions">
+      <button class="primary" [disabled]="busy() || !passcode()">Sign in</button>
+      <button type="button" class="quiet" (click)="closeSignIn()">Cancel</button>
+    </div>
+  </form>
+</dialog>

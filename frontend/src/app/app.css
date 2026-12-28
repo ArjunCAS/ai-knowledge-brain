@@ -1,0 +1,94 @@
+:host {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px 32px;
+  flex-wrap: wrap;
+  padding: 16px var(--pad);
+}
+
+.brand {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  gap: 24px;
+}
+
+nav a {
+  text-decoration: none;
+  padding: 4px 1px;
+}
+
+nav a:hover {
+  box-shadow: inset 0 -0.2em var(--line);
+}
+
+nav a.on {
+  box-shadow: inset 0 -0.55em var(--ink-0);
+}
+
+.who {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.switch {
+  display: flex;
+  background: var(--field);
+  border-radius: 8px;
+  padding: 3px;
+}
+
+.switch button {
+  border: 0;
+  background: none;
+  border-radius: 6px;
+  padding: 5px 12px;
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--paper);
+  font-weight: 600;
+}
+
+dialog label {
+  display: block;
+  margin: 20px 0 6px;
+  font-weight: 500;
+}
+
+dialog .problem {
+  margin-top: 10px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+  :host {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .who {
+    margin-left: 0;
+  }
+}
+
+router-outlet {
+  display: none; /* the page is its next sibling, and should get the grid row */
+}

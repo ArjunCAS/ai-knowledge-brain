@@ -1,0 +1,196 @@
+<section class="talk">
+  <div class="scroll">
+    @if (store.status() === 'idle') {
+      @if (session.isPrivate()) {
+        <h1>What do you want to remember?</h1>
+        @if (library.notes.isLoading()) {
+          <p class="lead">Opening your notes.</p>
+        } @else if (noteCount() === 0) {
+          <p class="lead">Nothing is saved yet. Add a note or a link, then ask about it here.</p>
+          <a class="primary start" routerLink="/add">Add a note</a>
+        } @else {
+          <p class="lead">
+            Ask in your own words. The answer comes only from your {{ noteCount() }} notes, and
+            shows the exact sentence it used.
+          </p>
+        }
+      } @else {
+        <h1>Ask these notes anything</h1>
+        <p class="lead">
+          {{ noteCount() || 'Some' }} sample notes are loaded: outages, system design, a hill trip
+          and a coffee recipe. Every answer shows the exact sentence it came from.
+        </p>
+        <ul class="examples">
+          @for (q of examples; track q) {
+            <li>
+              <button (click)="ask(q)">{{ q }}</button>
+            </li>
+          }
+        </ul>
+        <p class="lead small">And one the notes can't answer, to see what it does:</p>
+        <ul class="examples">
+          <li>
+            <button (click)="ask(unanswerable)">{{ unanswerable }}</button>
+          </li>
+        </ul>
+      }
+    } @else {
+      <h1 [class.long]="store.question().length > 90">{{ store.question() }}</h1>
+
+      @if (store.status() === 'finding') {
+        <p class="waiting">
+          @if (store.passages().length) {
+            Reading the closest passages
+          } @else {
+            Looking through {{ noteCount() }} notes
+          }
+        </p>
+      }
+
+      <p class="answer" [attr.aria-busy]="store.busy()" aria-live="polite">
+        @for (part of store.segments(); track $index) {
+          @if (part.cite === null) {
+            <span>{{ part.text }}</span>
+          } @else {
+            @let citation = store.citations()[part.cite];
+            <!-- Not a <button>: those can't wrap across lines like the rest of the sentence. -->
+            <span
+              class="claim"
+              role="button"
+              tabindex="0"
+              [class.weak]="isWeak(citation)"
+              [class.focused]="isFocused(citation)"
+              [style.background-image]="inkOf(citation)"
+              [title]="
+                isWeak(citation)
+                  ? 'Only a loose match with the note. Check the source.'
+                  : 'Show the source'
+              "
+              (click)="showSource(citation)"
+              (keydown.enter)="showSource(citation)"
+              (keydown.space)="showSource(citation); $event.preventDefault()"
+              (mouseenter)="focus.set(citation.sources[0].n)"
+              (mouseleave)="focus.set(null)"
+              >{{ part.text
+              }}<sup>
+                @for (s of citation.sources; track s.n) {
+                  {{ $first ? '' : ', ' }}{{ label(s.n) }}
+                }
+              </sup></span
+            >
+          }
+        }
+      </p>
+
+      @if (store.problem()) {
+        <p class="problem" role="alert">{{ store.problem() }}</p>
+        <button class="primary again" (click)="ask(store.question())">Ask again</button>
+      }
+      @if (store.status() === 'stopped') {
+        <p class="after">Stopped. The answer is incomplete.</p>
+      }
+      @if (store.status() === 'done') {
+        <p class="after">
+          @if (!store.found() && !store.cited().length) {
+            The closest notes are listed beside this. If the answer should be there, try other
+            words.
+          } @else {
+            {{ summary() }}.
+          }
+        </p>
+      }
+    }
+  </div>
+
+  <form (ngSubmit)="ask(draft())">
+    <label class="sr" for="question">Your question</label>
+    <input
+      id="question"
+      name="question"
+      autocomplete="off"
+      maxlength="500"
+      placeholder="Ask about your notes"
+      [(ngModel)]="draft"
+    />
+    @if (store.busy()) {
+      <button type="button" class="primary" (click)="store.stop()">Stop</button>
+    } @else {
+      <button class="primary" [disabled]="draft().trim().length < 2">Ask</button>
+    }
+  </form>
+</section>
+
+<aside [attr.aria-label]="store.status() === 'idle' ? 'Notes' : 'Sources'">
+  <div class="proof" #proof>
+    @if (store.status() === 'idle') {
+      <h2 class="listing">What's in here</h2>
+      @if (library.notes.error()) {
+        <p class="problem">The notes couldn't be loaded.</p>
+        <button class="quiet" (click)="library.notes.reload()">Try again</button>
+      } @else {
+        <ul class="titles">
+          @for (note of library.notes.value(); track note.id) {
+            <li>
+              <a [routerLink]="['/notes', note.id]">{{ note.title }}</a>
+            </li>
+          }
+        </ul>
+      }
+    } @else {
+      @for (source of store.cited(); track source.passage.chunk_id) {
+        <article
+          [attr.data-n]="source.passage.n"
+          [class.focused]="focus() === source.passage.n"
+          [style.--mark]="'var(--ink-' + source.ink + ')'"
+          (mouseenter)="focus.set(source.passage.n)"
+          (mouseleave)="focus.set(null)"
+        >
+          <h2>
+            <i>{{ label(source.passage.n) }}</i>
+            <a
+              [routerLink]="['/notes', source.passage.item_id]"
+              [state]="{ quote: source.quote }"
+              >{{ source.passage.title }}</a
+            >
+          </h2>
+          <p class="passage">
+            @for (part of source.parts; track $index) {
+              @if (part.quoted) {
+                <mark>{{ part.text }}</mark>
+              } @else {
+                {{ part.text }}
+              }
+            }
+          </p>
+          @if (source.weak) {
+            <p class="loose">This is only a loose match with the claim, so check it yourself.</p>
+          }
+        </article>
+      }
+      @if (store.unused().length) {
+        <div class="unused">
+          <p>
+            @if (store.busy()) {
+              Reading
+            } @else if (store.cited().length) {
+              Also read, but not used
+            } @else {
+              Read, but no answer found
+            }
+          </p>
+          <ul>
+            @for (p of store.unused(); track p.item_id) {
+              <li>
+                <a [routerLink]="['/notes', p.item_id]">{{ p.title }}</a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    }
+  </div>
+
+  @if (store.status() !== 'idle' && store.trace(); as trace) {
+    <app-how [trace]="trace" [(open)]="showHow" />
+  }
+</aside>

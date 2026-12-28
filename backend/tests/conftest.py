@@ -64,7 +64,7 @@ def database():
 @pytest.fixture(autouse=True)
 def clean():
     with db.engine.begin() as conn:
-        conn.execute(text("TRUNCATE item, chunk, llmcall RESTART IDENTITY CASCADE"))
+        conn.execute(text("TRUNCATE item, chunk, llmcall, setting RESTART IDENTITY CASCADE"))
     brainmap._cache.clear()
     security.demo_limiter._hits.clear()
     security.passcode_limiter._hits.clear()

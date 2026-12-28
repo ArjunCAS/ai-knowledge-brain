@@ -1,0 +1,45 @@
+<h1>What Gemini did for you</h1>
+@if (stats.hasValue()) {
+  @if (stats.value().by_operation.length) {
+    <p>Every call to the model, including the ones demo visitors made. Times include retries.</p>
+    <div class="wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Job</th>
+            <th scope="col">Calls</th>
+            <th scope="col">Failed</th>
+            <th scope="col">Average</th>
+            <th scope="col">Slowest 5% take over</th>
+            <th scope="col">First word after</th>
+            <th scope="col">Tokens read</th>
+            <th scope="col">Tokens written</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of stats.value().by_operation; track s.operation) {
+            <tr>
+              <th scope="row">{{ name(s.operation) }}</th>
+              <td>{{ s.calls | number }}</td>
+              <td [class.bad]="s.errors">{{ s.errors | number }}</td>
+              <td>{{ s.avg_latency_ms | number }} ms</td>
+              <td>{{ s.p95_latency_ms | number }} ms</td>
+              <td>
+                {{ s.avg_first_token_ms === null ? '' : (s.avg_first_token_ms | number) + ' ms' }}
+              </td>
+              <td>{{ s.input_tokens ? (s.input_tokens | number) : '' }}</td>
+              <td>{{ s.output_tokens ? (s.output_tokens + s.thinking_tokens | number) : '' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p>No calls yet. Ask a question and it will show up here.</p>
+  }
+} @else if (stats.error()) {
+  <p class="problem">The numbers couldn't be loaded.</p>
+  <button class="primary" (click)="stats.reload()">Try again</button>
+} @else {
+  <p>Adding things up.</p>
+}

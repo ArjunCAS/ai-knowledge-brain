@@ -13,7 +13,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from app.chunking import Slice
 from app.config import settings
-from app.models import Chunk, Item, LlmCall
+from app.models import Chunk, Item, LlmCall, Setting
 
 
 def _make_engine(url: str):
@@ -99,6 +99,18 @@ def chunk_texts(item_id: int) -> list[str]:
     with Session(engine) as session:
         query = select(Chunk.text).where(Chunk.item_id == item_id).order_by(Chunk.position)
         return list(session.exec(query).all())
+
+
+def get_setting(key: str) -> str | None:
+    with Session(engine) as session:
+        row = session.get(Setting, key)
+        return row.value if row else None
+
+
+def set_setting(key: str, value: str) -> None:
+    with Session(engine) as session:
+        session.merge(Setting(key=key, value=value))
+        session.commit()
 
 
 # --- llm call log ----------------------------------------------------------
