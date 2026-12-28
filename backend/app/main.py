@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse
 from app.config import settings
 from app.db import add_item, init_db, list_items
 from app.models import Item, ItemCreate
+from app.tracking import llm_stats
 from app.api import (
     summarize,
     generate_tags,
@@ -132,3 +133,9 @@ def ask_stream(q: str, k: int = 3):
     return StreamingResponse(
         events(q, contexts, titles), media_type="text/event-stream"
     )
+
+
+@app.get("/stats")
+def stats():
+    """Latency, tokens and errors per Gemini operation, from the llmcall log."""
+    return llm_stats()
