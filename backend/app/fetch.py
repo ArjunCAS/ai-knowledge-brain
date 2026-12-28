@@ -21,7 +21,20 @@ _HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; NoteFetcher/1.0)",
     "Accept": "text/html,text/plain;q=0.9",
 }
-_NOISE = ["script", "style", "noscript", "template", "nav", "header", "footer", "aside", "form", "svg", "iframe", "button"]
+_NOISE = [
+    "script",
+    "style",
+    "noscript",
+    "template",
+    "nav",
+    "header",
+    "footer",
+    "aside",
+    "form",
+    "svg",
+    "iframe",
+    "button",
+]
 _BLOCKS = ["p", "div", "section", "article", "li", "tr", "pre", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
 
 

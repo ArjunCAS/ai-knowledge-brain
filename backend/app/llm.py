@@ -66,9 +66,7 @@ class GeminiLLM:
     def __init__(self) -> None:
         self.gen_model = settings.gen_model
         self.embed_model = settings.embed_model
-        self.client = genai.Client(
-            api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=30_000)
-        )
+        self.client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=30_000))
 
     def embed(self, texts: list[str], space: str, purpose: Literal["note", "query"]) -> list[list[float]]:
         out: list[list[float]] = []
@@ -114,15 +112,11 @@ class GeminiLLM:
         return result
 
     def stream(self, system: str, prompt: str, call: Call) -> Iterator[str]:
-        config = types.GenerateContentConfig(
-            system_instruction=system, temperature=0.2, max_output_tokens=1024
-        )
+        config = types.GenerateContentConfig(system_instruction=system, temperature=0.2, max_output_tokens=1024)
 
         def start():
             # The request is only sent when the first chunk is read, so read it inside the retry.
-            chunks = self.client.models.generate_content_stream(
-                model=self.gen_model, contents=prompt, config=config
-            )
+            chunks = self.client.models.generate_content_stream(model=self.gen_model, contents=prompt, config=config)
             return next(chunks, None), chunks
 
         first, rest = _call_with_retry(start, attempts=3)

@@ -30,9 +30,7 @@ WORDS_WEIGHT = 0.5
 WORDS_WEIGHT_IDENTIFIER = 2.0
 
 # Letters mixed with digits (PG-4107, SEV1), snake_case or camelCase.
-_IDENTIFIER = re.compile(
-    r"\b(?:[A-Za-z]+[-_.]?\d[\w.-]*|\d+[-_.]?[A-Za-z][\w.-]*|\w+_\w+|[a-z]+[A-Z]\w*)\b"
-)
+_IDENTIFIER = re.compile(r"\b(?:[A-Za-z]+[-_.]?\d[\w.-]*|\d+[-_.]?[A-Za-z][\w.-]*|\w+_\w+|[a-z]+[A-Z]\w*)\b")
 
 
 @dataclass

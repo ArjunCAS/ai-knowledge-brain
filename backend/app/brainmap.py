@@ -28,9 +28,7 @@ _PAIRS = text(f"""{_NOTE_VECTORS}
     SELECT a.item_id, b.item_id, 1 - (a.v <=> b.v) FROM note a JOIN note b ON a.item_id <= b.item_id""")
 _TO_QUERY = text(f"{_NOTE_VECTORS} SELECT item_id, 1 - (v <=> CAST(:qv AS vector)) FROM note")
 _NOTES = text("SELECT id, title, tags FROM item WHERE space = :space")
-_VERSION = text(
-    "SELECT count(*), coalesce(max(id), 0) FROM chunk WHERE space = :space AND embedding IS NOT NULL"
-)
+_VERSION = text("SELECT count(*), coalesce(max(id), 0) FROM chunk WHERE space = :space AND embedding IS NOT NULL")
 
 
 @dataclass
@@ -50,7 +48,7 @@ class Layout:
         row = [similarity.get(i, 0.0) for i in self.ids]
         mean = sum(row) / len(row)
         centred = [s - mean - m + self.grand_mean for s, m in zip(row, self.row_means)]
-        x, y = (sum(a * b for a, b in zip(v, centred)) / l**0.5 if l > 0 else 0.0 for v, l in self.axes)
+        x, y = (sum(a * b for a, b in zip(axis, centred)) / size**0.5 if size > 0 else 0.0 for axis, size in self.axes)
         return x, y
 
 

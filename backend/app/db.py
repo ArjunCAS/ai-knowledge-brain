@@ -5,7 +5,7 @@ notes out of the public demo, so it is never optional here.
 """
 
 import ssl
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, text
 from sqlalchemy.engine import make_url
@@ -130,7 +130,7 @@ def list_llm_calls(limit: int = 5000) -> list[LlmCall]:
 
 def answers_last_24h(space: str) -> int:
     """How many answers this space has used today. Survives restarts, unlike a counter."""
-    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    since = datetime.now(UTC) - timedelta(hours=24)
     with Session(engine) as session:
         query = select(func.count()).where(
             LlmCall.space == space, LlmCall.operation == "answer", LlmCall.created_at > since

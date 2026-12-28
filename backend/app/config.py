@@ -25,9 +25,7 @@ class Settings:
         # Fixed when the chunk table is created. Changing it means re-embedding everything.
         self.embed_dim: int = int(os.getenv("EMBED_DIM", "768"))
 
-        self.database_url: str = os.getenv(
-            "DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5433/postgres"
-        )
+        self.database_url: str = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:5433/postgres")
 
         # The private brain. With no passcode set it is switched off, not left open.
         self.passcode: str = os.getenv("BRAIN_PASSCODE", "")

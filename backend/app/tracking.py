@@ -7,6 +7,7 @@ Usage:
         call.response = resp.text
 """
 
+import logging
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -15,6 +16,8 @@ from statistics import quantiles
 from app.config import settings
 from app.db import add_llm_call, list_llm_calls
 from app.models import LlmCall
+
+log = logging.getLogger("brain")
 
 
 class Call:
@@ -83,7 +86,7 @@ def track(operation: str, model: str, prompt: str | None = None, space: str | No
         try:
             add_llm_call(row)
         except Exception as log_error:  # logging must never break the request
-            print(f"[tracking] could not save llm call: {type(log_error).__name__}")
+            log.warning("could not save an llm call: %s", type(log_error).__name__)
 
 
 def _avg(values: list[int | None]) -> int | None:

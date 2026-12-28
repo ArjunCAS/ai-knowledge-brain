@@ -5,6 +5,8 @@ Docs: http://127.0.0.1:8000/docs
 """
 
 import json
+import logging
+import re
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -32,6 +34,8 @@ from app.security import (
     start_session,
 )
 from app.tracking import llm_stats
+
+log = logging.getLogger("brain")
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist" / "frontend" / "browser"
 
@@ -181,8 +185,8 @@ def sse(events: Iterator[tuple[str, dict]]) -> Iterator[str]:
             yield f"event: {name}\ndata: {json.dumps(data)}\n\n"
     except LLMUnavailable as e:
         yield f"event: problem\ndata: {json.dumps({'message': str(e)})}\n\n"
-    except Exception as e:
-        print(f"[ask] {type(e).__name__}: {e}")
+    except Exception:
+        log.exception("an answer failed part-way")
         yield f"event: problem\ndata: {json.dumps({'message': 'Something broke on the server. Ask again.'})}\n\n"
 
 
@@ -216,8 +220,10 @@ def frontend(path: str):
     """The Angular build. Unknown paths get index.html, so /notes/3 works on refresh."""
     file = (FRONTEND / path).resolve()
     if path and file.is_file() and file.is_relative_to(FRONTEND):
-        # Built files have a hash in their name, so they never change.
-        return FileResponse(file, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+        # Files with a hash in their name never change. The rest (the icon) must be checked again.
+        hashed = re.search(r"-[A-Z0-9]{8}\.", file.name)
+        cache = "public, max-age=31536000, immutable" if hashed else "no-cache"
+        return FileResponse(file, headers={"Cache-Control": cache})
     if not (FRONTEND / "index.html").is_file():
         raise HTTPException(404, "The web app isn't built. The API is at /docs.")
     return FileResponse(FRONTEND / "index.html", headers={"Cache-Control": "no-cache"})

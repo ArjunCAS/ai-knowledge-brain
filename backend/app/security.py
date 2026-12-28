@@ -81,9 +81,7 @@ class RateLimiter:
     def allow(self, key: str) -> bool:
         now = time.monotonic()
         if len(self._hits) > 10_000:  # forget visitors who have gone quiet
-            self._hits = defaultdict(
-                deque, {k: h for k, h in self._hits.items() if h and h[-1] > now - self.seconds}
-            )
+            self._hits = defaultdict(deque, {k: h for k, h in self._hits.items() if h and h[-1] > now - self.seconds})
         hits = self._hits[key]
         while hits and hits[0] <= now - self.seconds:
             hits.popleft()
