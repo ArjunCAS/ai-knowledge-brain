@@ -1,53 +1,48 @@
-"""Score retrieval on the eval set. Run from backend/: python -m evals.run_eval"""
+"""Score retrieval through the real database. Run from backend/:
 
-import json
-import os
-from collections import defaultdict
+python -m evals.seed          once, or after changing notes or chunking
+python -m evals.run_eval      meaning only, words only, and both merged
+python -m evals.run_eval heldout.json
+"""
 
-os.environ["DATABASE_URL"] = "sqlite:///eval.db"  # must come BEFORE importing app
+import sys
 
-from app.main import retrieve  # noqa: E402
+from app.config import settings
+from app.retrieval import Passage, by_meaning, by_words, fuse, pick, search
+from evals.embedding_cache import embed
+from evals.scoring import load_questions, rank_of, score
+from evals.seed import SPACE
 
-QUESTIONS_FILE = "evals/questions.json"
-K = 3
+K = 5
 
 
-def rank_of(expected: str, titles: list[str]) -> int | None:
-    """1-based position of the expected title in the results, or None if it's missing."""
-    if expected in titles:
-        return titles.index(expected) + 1
-    return None
+def rankings(question: str) -> dict[str, list[Passage]]:
+    vector = embed([question], settings.embed_dim)[0]
+    return {
+        "meaning": by_meaning(vector, SPACE),
+        "words": by_words(question, SPACE),
+        "equal weights": fuse(by_meaning(vector, SPACE), by_words(question, SPACE), weight=1),
+        "hybrid": search(question, vector, SPACE),
+    }
 
 
 def main():
-    with open(QUESTIONS_FILE, encoding="utf-8") as f:
-        questions = json.load(f)
-
-    hits1 = hits_k = 0
-    rr_total = 0.0
-    by_kind = defaultdict(lambda: [0, 0])  # kind -> [hits, total]
-
+    files = [a for a in sys.argv[1:] if a.endswith(".json")]
+    questions = load_questions(file=files[0] if files else "questions.json")
+    ranks: dict[str, list] = {"meaning": [], "words": [], "equal weights": [], "hybrid": []}
     for q in questions:
-        titles = [item.title for item in retrieve(q["question"], K)]
-        rank = rank_of(q["expected"], titles)
+        for mode, ranked in rankings(q["question"]).items():
+            ranks[mode].append((q, rank_of(q["evidence"], [p.text for p in pick(ranked, K)])))
 
-        if rank is not None:
-            hits_k += 1
-            rr_total += 1 / rank
-            by_kind[q["kind"]][0] += 1
-        if rank == 1:
-            hits1 += 1
-        by_kind[q["kind"]][1] += 1
+    print(f"{'':<15}{'hit@1':>7}{'hit@3':>7}{'hit@5':>7}{'MRR':>8}   of {len(questions)}")
+    for mode, rows in ranks.items():
+        s = score(rows, K)["all"]
+        print(f"{mode:<15}{s['hit@1']:>7}{s['hit@3']:>7}{s['hit@5']:>7}{s['mrr']:>8.3f}")
 
-        mark = "OK  " if rank else "MISS"
-        print(f"{mark} rank={rank}  {q['question'][:60]}")
-        if not rank:
-            print(f"     expected: {q['expected']}\n     got:      {titles}")
-
-    n = len(questions)
-    print(f"\nhit@1 {hits1}/{n}   hit@{K} {hits_k}/{n}   MRR {rr_total / n:.2f}")
-    for kind, (hit, total) in by_kind.items():
-        print(f"  {kind:<10} hit@{K} {hit}/{total}")
+    print("\nHybrid, not ranked first:")
+    for (q, rank), (_, m), (_, w) in zip(ranks["hybrid"], ranks["meaning"], ranks["words"]):
+        if rank != 1 or "-v" in sys.argv:
+            print(f"  rank {rank or '-'} (meaning {m or '-'}, words {w or '-'})  {q['question']}")
 
 
 if __name__ == "__main__":

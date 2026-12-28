@@ -1,0 +1,18 @@
+[
+  {"question": "How many staging API servers did the load test use?", "expected": "Postmortem: checkout outage, 14 March", "kind": "buried", "evidence": "staging, which has a single API server", "set": "heldout"},
+  {"question": "Who has to add PgBouncer?", "expected": "Postmortem: checkout outage, 14 March", "kind": "identifier", "evidence": "Put PgBouncer in transaction mode", "set": "heldout"},
+  {"question": "Why didn't adding two search nodes help?", "expected": "Postmortem: search latency, 2 June", "kind": "lookalike", "evidence": "added two search nodes at 10:05. Latency did not change", "set": "heldout"},
+  {"question": "How quickly must we write a postmortem?", "expected": "On-call handbook", "kind": "buried", "evidence": "gets a postmortem within five working days", "set": "heldout"},
+  {"question": "How often should updates go out during a big incident?", "expected": "On-call handbook", "kind": "buried", "evidence": "post updates every 20 minutes", "set": "heldout"},
+  {"question": "How many characters should a short code have?", "expected": "System design: URL shortener", "kind": "buried", "evidence": "Seven characters give 62^7", "set": "heldout"},
+  {"question": "Why is a single counter bad for making links?", "expected": "System design: URL shortener", "kind": "buried", "evidence": "a single counter is a bottleneck and makes links guessable", "set": "heldout"},
+  {"question": "Are hidden reasoning tokens free?", "expected": "LLM apps: cost, latency and limits", "kind": "buried", "evidence": "They are billed as output even though you never see them", "set": "heldout"},
+  {"question": "What is split brain?", "expected": "Designing Data-Intensive Applications: replication", "kind": "exact", "evidence": "two nodes may both believe they are leader (split brain)", "set": "heldout"},
+  {"question": "When should I climb Doddabetta?", "expected": "Ooty and Coonoor, four days", "kind": "buried", "evidence": "Doddabetta peak before 8 in the morning", "set": "heldout"},
+  {"question": "How long should the decoction drip before I touch it?", "expected": "Filter coffee, finally right", "kind": "buried", "evidence": "Leave it for at least 25 minutes", "set": "heldout"},
+  {"question": "What do I do about PG-5033?", "expected": "Payment gateway error codes", "kind": "code", "evidence": "PG-5033: too many requests from our server", "set": "heldout"},
+  {"question": "PG-6110 showed up, should I worry?", "expected": "Payment gateway error codes", "kind": "code", "evidence": "PG-6110: the settlement file is late", "set": "heldout"},
+  {"question": "What does volatile-lru do?", "expected": "Redis caching patterns", "kind": "exact", "evidence": "volatile-lru only among keys that have a TTL", "set": "heldout"},
+  {"question": "Is acks=all enough to stop duplicates?", "expected": "Kafka consumers: team runbook", "kind": "exact", "evidence": "Producers use acks=all with idempotence enabled", "set": "heldout"},
+  {"question": "What does git reflog help with?", "expected": "Git: undoing commits", "kind": "exact", "evidence": "git reflog shows where HEAD has been", "set": "heldout"}
+]

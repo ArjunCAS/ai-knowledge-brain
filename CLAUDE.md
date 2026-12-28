@@ -1,33 +1,25 @@
-# AI Knowledge Brain — project context for Claude
+# AI Knowledge Brain: context for Claude
 
-> This file auto-loads when Claude Code starts in this folder, so a fresh chat
-> here still knows the developer, the plan, and the conventions.
+A personal RAG knowledge base: save notes and web pages, ask questions, get answers with checked citations.
+What it does, why it is built this way and how to run it: `README.md`. What is left: `PLAN.md`.
 
-## Who I'm working with
-**Arjun Shakthi** — SDE-I (~2.7 yrs), strong in Angular/Flutter + Python (FastAPI/Django). **Actively interviewing now.** Moving toward **AI engineering (build-first: RAG, agents, tool-use)**. DSA is rusty (refresher in progress).
+## How we work on this project
+- Claude writes the code. Arjun makes the decisions, predicts a result before each eval run, reads the output and
+  works out what went wrong.
+- Each step ends with Arjun explaining it back in two or three lines. He should be able to defend every part.
+- Explain in plain words. Show a rendered preview before building anything visual.
+- Small commits. Never commit `.env` or anything private: this repo is public.
 
-**Work style:** *Teach as we go* — explain the "why" behind each step; build in small, shippable increments. He's motivated by streaks, variety, real output, and accountability.
+## Conventions
+- **Every query that reads notes takes a `space`** (`demo` or `private`). It is never optional: it keeps private notes
+  out of the public demo.
+- **Model calls go through `app/llm.py`.** `LLM_PROVIDER=fake` runs everything offline; the tests rely on it.
+- **Changes to search or the prompt need an eval run** (`backend/evals/`), with the numbers added to `RESULTS.md`.
+  Never tune on `heldout.json` or `attacks_heldout.json`.
+- Python: Ruff, 120 columns. Frontend: Prettier, signals, standalone components.
 
-## What this project is
-A personal AI knowledge base: save a link/note → LLM summarizes + auto-tags → semantic search → RAG Q&A ("ask your brain"). It's both a real tool and a **deployable, GitHub-ready portfolio piece** for interviews.
-
-## Stack & conventions
-- **Backend:** Python + FastAPI (`backend/app/`). Config/secrets via `app/config.py` + `.env`.
-- **LLM:** Google Gemini (free tier). Keep the LLM layer **swappable** (so local/paid models can drop in later).
-- **Storage:** SQLite to start → graduate to a vector store (pgvector/Chroma) for embeddings.
-- **Frontend:** Angular (later phases).
-- Match existing code's style; explain new concepts as they're introduced.
-
-## Current status & where to continue
-See **PLAN.md** — the phase-by-phase tracker (tick boxes as you go). Phase 0 (setup) is done; the venv exists with deps installed.
-**Next up: Phase 1** — save & store items (SQLite + `POST /items`).
-
-## Run it
-```powershell
-.venv\Scripts\Activate.ps1
-cd backend
-uvicorn app.main:app --reload   # docs at http://127.0.0.1:8000/docs
-```
-
-## Note on the bigger picture
-Full background/history and a daily-habit system (`/daily` brief + DSA + streak) live in the **`D:\Arjun`** Claude project (parent folder). This file is the local snapshot for focused build sessions.
+## Things that will surprise you
+- One of the dev machines blocks unsigned native binaries. That is why the driver is `pg8000`, the local database is PGlite
+  (`devdb/`), and local Angular builds need `NG_BUILD_OPTIMIZE_CHUNKS=0`. CI and Docker need none of this.
+- Embeddings cut to 768 dimensions are no longer length 1, so compare them with cosine, not dot product.
+- The free Gemini tier has a low per-minute limit. The evals cache every answer, so a stopped run can be continued.

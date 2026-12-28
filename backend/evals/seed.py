@@ -1,34 +1,35 @@
-"""Load the eval notes into eval.db (never brain.db). Run from backend/: python -m evals.seed"""
+"""Load the eval notes into the database under space 'eval'. Run from backend/: python -m evals.seed
 
-import json
-import os
+The API only knows 'demo' and 'private', so eval notes can never show up in the app.
+"""
 
-os.environ["DATABASE_URL"] = "sqlite:///eval.db"  # must come BEFORE importing app.db
+from sqlalchemy import text
 
-from sqlmodel import SQLModel  # noqa: E402
-from app.api import embed  # noqa: E402
-from app.db import add_item, engine, init_db  # noqa: E402
-from app.models import Item  # noqa: E402
+from app import db
+from app.chunking import chunk_text
+from app.config import settings
+from app.models import Item
+from app.saving import embedding_input
+from evals.embedding_cache import embed
+from evals.scoring import load_notes
 
-NOTES_FILE = "evals/notes.json"
+SPACE = "eval"
+
+
+def seed(notes: list[dict], space: str) -> None:
+    db.init_db()
+    with db.engine.begin() as conn:  # wipe first, so re-running never duplicates
+        conn.execute(text("DELETE FROM item WHERE space = :s"), {"s": space})
+    for note in notes:
+        slices = chunk_text(note["content"])
+        vectors = embed([embedding_input(note["title"], s.text) for s in slices], settings.embed_dim)
+        db.add_item(Item(space=space, title=note["title"], content=note["content"]), slices, vectors)
 
 
 def main():
-    SQLModel.metadata.drop_all(engine)  # wipe the tables so re-running never duplicates
-    init_db()
-
-    with open(NOTES_FILE, encoding="utf-8") as f:
-        notes = json.load(f)
-
-    for i, note in enumerate(notes, start=1):
-        item = Item(
-            type="note",
-            title=note["title"],
-            content=note["content"],
-            embedding=embed(note["content"]),
-        )
-        add_item(item)
-        print(f"{i}/{len(notes)}  {note['title']}")
+    notes = load_notes()
+    seed(notes, SPACE)
+    print(f"{len(notes)} notes ready in space '{SPACE}'")
 
 
 if __name__ == "__main__":

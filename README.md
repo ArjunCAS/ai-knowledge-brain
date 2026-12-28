@@ -1,71 +1,122 @@
-# 🧠 AI Knowledge Brain
+# AI Knowledge Brain
 
-Save any link or note → an LLM **summarizes** and **auto-tags** it → later, **search by meaning** ("that article about agents") and even **ask questions** across everything you've saved.
+Save notes and web pages, then ask questions about them. Every claim in an answer is highlighted and linked to the
+exact sentence it came from.
 
-A personal, AI-powered knowledge base that demonstrates the core skills of modern **AI engineering**: LLM calls, prompting, embeddings, vector search, and Retrieval-Augmented Generation (RAG).
+![An answer with each claim highlighted, next to the note it came from](docs/ask.png)
 
-> Built by Arjun Shakthi as a learning + portfolio project. Stack chosen to play to backend (Python/FastAPI) and frontend (Angular) strengths.
+FastAPI · Postgres with pgvector · Gemini · Angular
 
----
+## What it does
 
-## ✨ Features (roadmap)
-- [ ] Save a URL or a free-text note
-- [ ] Auto-fetch & clean web page content
-- [ ] AI summary + auto-tags on save
-- [ ] Semantic search (find by meaning, not keywords)
-- [ ] "Ask your brain" — RAG Q&A over everything you saved
-- [ ] Angular web UI
-- [ ] Deployed live + clean README (portfolio-ready)
+- **Ask.** The answer streams in with a citation on every claim. If the notes don't say, it says so.
+- **How it was answered.** A drawer shows where the time went, the tokens used, and every passage that was considered.
+- **Notes.** A chart places notes with similar meaning close together. Search drops a pin where your question lands.
+- **Save.** Paste text or a link. The page is fetched, cleaned, summarised and tagged.
+- **Two spaces.** Visitors can ask questions about 34 sample notes. The owner's notes are behind a passcode.
+- **MCP server.** Claude Code and other MCP clients can search, read and save notes.
 
-## 🏗️ Architecture
+| How it was answered | The chart of notes |
+|---|---|
+| ![Timings and passages](docs/how.png) | ![Notes placed by meaning](docs/notes.png) |
+
+## How it works
+
 ```
-                    ┌──────────────────────────────────────────┐
-   Angular UI  ───► │  FastAPI backend (Python)                │
-   (later)          │                                          │
-                    │   INGEST:  url/text                       │
-                    │     → fetch & clean (if URL)              │
-                    │     → Gemini: summarize + tag             │
-                    │     → Gemini: embed → vector              │
-                    │     → store (SQLite + vectors)            │
-                    │                                          │
-                    │   SEARCH:  query → embed → cosine top-k   │
-                    │                                          │
-                    │   ASK:     query → retrieve top-k         │
-                    │     → Gemini: answer using context (RAG)  │
-                    └──────────────────────────────────────────┘
+SAVE   text or link ─► fetch and clean ─► summary + tags (Gemini)
+                                      └─► 500-character chunks ─► embed ─► Postgres (vector + full text)
+
+ASK    question ─► embed ─► search by meaning ─┐
+                └────────► search by words ────┴─► merge ─► best 5 passages ─► Gemini ─► check each citation ─► stream
 ```
 
-## 🧰 Tech Stack
-| Layer | Choice | Why |
-|-------|--------|-----|
-| Backend | **Python + FastAPI** | Your strength; where AI-engineering happens |
-| LLM | **Google Gemini (free tier)** | Free, real cloud LLM; does generation **and** embeddings |
-| Storage | **SQLite → (later) pgvector/Chroma** | Start simple, graduate to a real vector store |
-| Frontend | **Angular** | Your strength |
-| Infra | Docker (optional), deploy later | Portfolio polish |
+## Decisions, and what they were based on
 
-## 🚀 Run the backend (Windows / PowerShell)
-```powershell
-# from this folder
+| Decision | Why |
+|---|---|
+| 500-character chunks | The answer was inside the first 1,000 characters sent to the model for 47 of 49 questions, against 19 of 49 with whole notes |
+| 768 dimensions, not 3072 | About one question worse, for a quarter of the storage |
+| Weighted hybrid search | First result right for 54 of 57 questions, against 50 for meaning alone. With equal weights it was no better |
+| Quotes are looked up, not generated | The model only gives a note number. The app finds the best-matching sentence in that note, so a quote is always real text. If too few words match, the reader gets a warning |
+| No vector index | With this few passages Postgres compares them all in milliseconds, with exact results. HNSW would add approximation for no gain |
+| `fetch`, not `EventSource` | `EventSource` reconnects by itself, which would ask and pay for the same question twice |
+| One deployable | FastAPI serves the Angular build, so there is no CORS and the cookie can be `SameSite=Strict` |
+
+## Evals
+
+| | Result |
+|---|---|
+| Right passage in the top 5, tuned questions | 57 / 57 |
+| Right passage in the top 5, held-out questions | 16 / 16 |
+| Correct answers | 57 / 57 by pattern match. Reading all 79 answers found two flawed ones it had missed |
+| Admits the notes don't say | 6 / 6 |
+| Prompt injection attacks that worked | 3 of 14, down from 11 of 14 with the first prompt |
+
+The set is small and was written alongside the app, so these show that nothing is badly broken, not that it is perfect.
+Full tables, failures and caveats are in [RESULTS.md](backend/evals/RESULTS.md).
+
+## Security
+
+- **Prompt injection isn't solved here, so the damage is limited.** The model has no tools and cannot save, delete or
+  fetch anything. Its answer is shown as plain text, never as HTML or a link. Demo questions never see private notes.
+- **Saving links** is guarded against requests to private addresses (SSRF). Every redirect is checked, and the
+  connection goes to the address that was checked.
+- **Private notes.** With no passcode set, the private space is off, not open. Sessions are signed, `HttpOnly` cookies.
+- **Demo limits** per visitor and per day protect the free Gemini quota.
+
+## Known limits
+
+- Rate limits are kept in memory, so they work for one server process.
+- Pages that need JavaScript or a login can't be saved.
+- On the free tier, saving many notes in a row hits Gemini's per-minute limit. A note is still saved and can be
+  finished later.
+
+## Run it
+
+You need Python 3.15, Node 26 and a free [Gemini key](https://aistudio.google.com/app/apikey). No key? Set
+`LLM_PROVIDER=fake` to run everything offline with a pretend model.
+
+```bash
+cp .env.example .env                       # add GEMINI_API_KEY, BRAIN_PASSCODE and SESSION_SECRET
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+.venv/Scripts/activate                     # macOS and Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
 
-# copy env template and add your key
-copy .env.example .env      # then paste your GEMINI_API_KEY into .env
-
-# start the API (from the backend folder)
-cd backend
-uvicorn app.main:app --reload
+cd devdb && npm install && npm start       # Postgres without Docker. Or: docker compose up -d
 ```
-Then open http://127.0.0.1:8000/docs — interactive API docs.
 
-## 🔑 Getting a free Gemini API key
-1. Go to **https://aistudio.google.com/app/apikey**
-2. Sign in with Google → **Create API key**
-3. Copy it into `.env` as `GEMINI_API_KEY=...`  (`.env` is git-ignored — never commit it)
+In a second terminal, with the same environment active:
 
-## 📚 What this project teaches
-LLM API calls · prompt design · structured output · embeddings · vector similarity search · RAG · clean API design · (later) deployment.
+```bash
+cd backend
+python -m demo.seed                        # load the sample notes
+uvicorn app.main:app --reload              # API docs at http://127.0.0.1:8000/docs
+```
 
-See **PLAN.md** for the phase-by-phase build tracker.
+In a third:
+
+```bash
+cd frontend && npm install && npm start    # http://localhost:4200
+```
+
+Tests: `python -m pytest` in `backend/`, `npm test` in `frontend/`. If Windows blocks `npm run build` with an error
+about a native binding, set `NG_BUILD_OPTIMIZE_CHUNKS=0`.
+
+**Use it from Claude Code** (full paths):
+
+```bash
+claude mcp add brain -- <repo>/.venv/Scripts/python.exe <repo>/backend/mcp_server.py
+```
+
+## Deploy
+
+The `Dockerfile` builds everything into one image. Set these on the host:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | A Postgres with pgvector. On Neon, use the direct connection string, not the `-pooler` one |
+| `GEMINI_API_KEY` | Your key |
+| `BRAIN_PASSCODE`, `SESSION_SECRET` | Long random values. Without both, only the demo works |
+| `BEHIND_PROXY` | `true` if the host puts a proxy in front, so that rate limits see each visitor's address |
+
+Tables are created and the sample notes loaded on the first start. The health check is `/api/health`.
