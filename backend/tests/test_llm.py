@@ -53,3 +53,4 @@ def test_our_own_mistakes_are_not_retried(no_waiting):
 
 def test_clean_tags():
     assert clean_tags([" Kafka", "kafka", "#Redis ", "", "a  b", "c", "d", "e"]) == ["kafka", "redis", "a b", "c", "d"]
+    assert clean_tags(["data-structures", "data structures", "data_structures"]) == ["data structures"]

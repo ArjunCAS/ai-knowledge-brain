@@ -49,8 +49,8 @@ class LLM(Protocol):
 
 
 def clean_tags(tags: list[str]) -> list[str]:
-    """Lowercase, trimmed, no duplicates, at most five."""
-    seen = dict.fromkeys(re.sub(r"\s+", " ", t).strip().lower().lstrip("#")[:40] for t in tags)
+    """Lowercase, no duplicates, at most five. "data-structures" and "data structures" are one tag."""
+    seen = dict.fromkeys(re.sub(r"[\s_-]+", " ", t).strip().lower().lstrip("#")[:40] for t in tags)
     return [t for t in seen if t][:5]
 
 
