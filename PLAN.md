@@ -9,6 +9,7 @@
 | 8 | Private space, rate limits, safe page fetching, MCP server | Done, 28 Dec 2026 |
 | 9 | Dockerfile and README | Done. The image has not been built yet: CI does that first |
 | 9b | Browser tests with Playwright, and the bugs they found | Done, 30 Dec 2026 |
+| 9c | New design: the map of notes is part of every page | Done, 30 Dec 2026 |
 | 10 | CI on GitHub Actions | Written, not pushed: the GitHub login needs the `workflow` permission |
 | 11 | Deploy: database, host, secrets | To do |
 | 12 | Short "what I learned" post | To do |

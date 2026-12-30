@@ -1,29 +1,32 @@
 # AI Knowledge Brain
 
-Save notes and web pages, then ask questions about them. Every claim in an answer is highlighted and linked to the
-exact sentence it came from.
+Save notes and web pages, then ask questions about them. Every claim in an answer is linked to the exact sentence it
+came from.
 
-![An answer with each claim highlighted, next to the note it came from](docs/ask.png)
+![An answer on the left. On the right a map of all notes, where the ones it used have grown to show the sentence](docs/ask.png)
 
 FastAPI · Postgres with pgvector · Gemini · Angular
 
 ## What it does
 
-- **Ask.** The answer streams in with a citation on every claim. If the notes don't say, it says so.
-- **How it was answered.** A drawer shows where the time went, the tokens used, and every passage that was considered.
-- **Notes.** A chart places notes with similar meaning close together. Search drops a pin where your question lands.
-- **Save.** Paste text or a link. The page is fetched, cleaned, summarised and tagged.
+- **A map of everything you saved.** One cell per note, similar notes side by side, coloured by subject.
+- **Ask.** The answer streams in with a citation on every claim. The notes it used grow on the map until their sentence
+  is readable. Select a claim to open the note at that sentence. If the notes don't say, the app says so.
+- **How it got there.** Step through it on the map: every note compared, the shortlist, the few that were read, the ones
+  quoted. With times and tokens.
+- **Find.** Typing filters by words, and Enter searches by meaning. The list and the map show the same result.
+- **Save.** Paste text or a link. The page is fetched, cleaned, summarised, tagged and given a subject.
 - **Two spaces.** Visitors can ask questions about 34 sample notes. The owner's notes are behind a passcode.
 - **MCP server.** Claude Code and other MCP clients can search, read and save notes.
 
-| How it was answered | The chart of notes |
+| The shortlist, with its place in both searches | A note, open at the quoted sentence |
 |---|---|
-| ![Timings and passages](docs/how.png) | ![Notes placed by meaning](docs/notes.png) |
+| ![Eight notes stand out on the map, each with its rank by meaning and by words](docs/how.png) | ![The note fills the right side, with one sentence highlighted](docs/note.png) |
 
 ## How it works
 
 ```
-SAVE   text or link ─► fetch and clean ─► summary + tags (Gemini)
+SAVE   text or link ─► fetch and clean ─► summary, tags, subject (Gemini)
                                       └─► 500-character chunks ─► embed ─► Postgres (vector + full text)
 
 ASK    question ─► embed ─► search by meaning ─┐
@@ -39,6 +42,7 @@ ASK    question ─► embed ─► search by meaning ─┐
 | Weighted hybrid search | First result right for 54 of 57 questions, against 50 for meaning alone. With equal weights it was no better |
 | Quotes are looked up, not generated | The model only gives a note number. The app finds the best-matching sentence in that note, so a quote is always real text. If too few words match, the reader gets a warning |
 | No vector index | With this few passages Postgres compares them all in milliseconds, with exact results. HNSW would add approximation for no gain |
+| The map starts from last frame's neighbours | Checking every cell against every other took 190 ms a frame with 300 notes. Starting from the neighbours it already had takes about 16 ms. A last full check makes the result exact |
 | `fetch`, not `EventSource` | `EventSource` reconnects by itself, which would ask and pay for the same question twice |
 | One deployable | FastAPI serves the Angular build, so there is no CORS and the cookie can be `SameSite=Strict` |
 
@@ -67,6 +71,7 @@ Full tables, failures and caveats are in [RESULTS.md](backend/evals/RESULTS.md).
 ## Known limits
 
 - Rate limits are kept in memory, so they work for one server process.
+- The map places the newest 300 notes by meaning. Older ones are on it too, but not next to similar notes.
 - Pages that need JavaScript or a login can't be saved.
 - Quotes are matched by words. If the answer is in a different language from the note, no sentence is highlighted and
   the reader gets the warning instead.
@@ -108,8 +113,8 @@ If Windows blocks `npm run build` with an error about a native binding, set `NG_
 | Where | Command | What it covers |
 |---|---|---|
 | `backend/` | `python -m pytest` | Search, citations, privacy, limits, fetching, the MCP server |
-| `frontend/` | `npm test` | Reading the answer stream, cutting text into quotes, chart labels |
-| `e2e/` | `npm test` | The built app in Chrome and Edge: visitor, owner, phone size, keyboard, accessibility, bad input, Gemini down |
+| `frontend/` | `npm test` | Reading the answer stream, finding the quoted sentence, the layout of the map |
+| `e2e/` | `npm test` | The built app in Chrome and Edge: visitor, owner, phone size, the map, keyboard, accessibility, bad input, Gemini down |
 
 None of them need a Gemini key. The browser tests need Chrome and Edge installed, `npm install` in `devdb/` and `e2e/`,
 and `npm run build` in `frontend/`. They start their own servers and a throwaway database.
