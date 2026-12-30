@@ -7,9 +7,10 @@ and what search and the answer prompt actually work with.
 """
 
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pgvector.sqlalchemy import Vector
+from pydantic import BeforeValidator
 from sqlalchemy import Column, DateTime, ForeignKey, Integer
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlmodel import Field, SQLModel
@@ -17,6 +18,19 @@ from sqlmodel import Field, SQLModel
 from app.config import settings
 
 Space = Literal["demo", "private"]
+
+
+def clean_text(value: Any) -> Any:
+    """Drop null characters, which Postgres cannot store, and put a replacement sign for half an emoji.
+
+    Both arrive for real: nulls in badly copied text, and half an emoji when a length limit cuts through one.
+    """
+    if not isinstance(value, str):
+        return value
+    return value.replace("\x00", "").encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+
+
+CleanText = Annotated[str, BeforeValidator(clean_text)]
 
 
 def _now() -> datetime:
@@ -84,9 +98,9 @@ class ItemCreate(SQLModel):
     """What clients send to POST /api/items: a note needs content, a url needs source."""
 
     type: Literal["note", "url"] = "note"
-    title: str | None = Field(default=None, max_length=200)
-    content: str | None = Field(default=None, max_length=settings.max_note_chars)
-    source: str | None = Field(default=None, max_length=2000)
+    title: CleanText | None = Field(default=None, max_length=200)
+    content: CleanText | None = Field(default=None, max_length=settings.max_note_chars)
+    source: CleanText | None = Field(default=None, max_length=2000)
 
 
 class ItemSummary(SQLModel):
@@ -107,4 +121,4 @@ class ItemDetail(ItemSummary):
 
 
 class SessionCreate(SQLModel):
-    passcode: str = Field(max_length=200)
+    passcode: CleanText = Field(max_length=200)

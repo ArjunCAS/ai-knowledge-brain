@@ -14,6 +14,8 @@ from dataclasses import dataclass
 import httpx
 from bs4 import BeautifulSoup
 
+from app.models import clean_text
+
 MAX_BYTES = 3_000_000
 MAX_REDIRECTS = 5
 MIN_TEXT = 200
@@ -92,7 +94,7 @@ def _get(url: str) -> tuple[str, str]:
                     body += part
                     if len(body) > MAX_BYTES:
                         raise FetchError("That page is too big. Paste the part you need instead.")
-                return kind, body.decode(response.charset_encoding or "utf-8", errors="replace")
+                return kind, clean_text(body.decode(response.charset_encoding or "utf-8", errors="replace"))
             finally:
                 response.close()
     raise FetchError("That link redirects too many times.")

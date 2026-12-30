@@ -184,3 +184,32 @@ def test_finish_embeds_every_chunk_of_a_long_note(add, monkeypatch):
 def test_unknown_api_routes_are_404_not_the_web_app(visitor):
     assert visitor.get("/api/nope").status_code == 404
     assert "default-src 'self'" in visitor.get("/api/health").headers["content-security-policy"]
+
+
+def test_null_characters_are_dropped(visitor, owner, add):
+    """Postgres cannot store \\x00, and it hides in badly copied text."""
+    body = {"title": "Wi\x00fi", "content": "The router\x00 is behind the shelf.", "source": "a\x00b"}
+    made = owner.post("/api/items", json=body)
+    assert made.status_code == 201
+    assert (made.json()["title"], made.json()["source"]) == ("Wifi", "ab")
+    assert made.json()["content"] == "The router is behind the shelf."
+    add("Hello", "The router is here.")
+    assert events(visitor.post("/api/ask", json={"q": "the\x00 router?"}))[-1][0] == "done"
+    assert visitor.post("/api/search", json={"q": "\x00router"}).status_code == 200
+    assert visitor.post("/api/ask", json={"q": "a\x00"}).status_code == 422  # one real character is too short
+
+
+@pytest.mark.parametrize("note_id", [0, -1, 2**31, 99999999999999999999])
+def test_impossible_note_numbers_are_not_found(owner, note_id):
+    assert owner.get(f"/api/items/{note_id}").status_code == 404
+    assert owner.delete(f"/api/items/{note_id}").status_code == 404
+    assert owner.post(f"/api/items/{note_id}/finish").status_code == 404
+
+
+def test_half_an_emoji_does_not_break_anything(owner):
+    """The question box stops at 500 characters, which can be the middle of an emoji."""
+    body = b'{"content": "half \\ud83d here", "q": "half \\ud83d", "passcode": "\\ud83d"}'
+    json_type = {"content-type": "application/json"}
+    assert owner.post("/api/items", content=body, headers=json_type).json()["content"] == "half \ufffd here"
+    assert events(owner.post("/api/ask?space=private", content=body, headers=json_type))[-1][0] == "done"
+    assert owner.post("/api/session", content=body, headers=json_type).status_code == 401

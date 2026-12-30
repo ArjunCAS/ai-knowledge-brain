@@ -21,7 +21,7 @@ from app.answering import answer_events
 from app.config import settings
 from app.fetch import FetchError
 from app.llm import LLMUnavailable, get_llm
-from app.models import ItemCreate, ItemDetail, ItemSummary, SessionCreate, Space
+from app.models import CleanText, ItemCreate, ItemDetail, ItemSummary, SessionCreate, Space
 from app.security import (
     check_passcode,
     client_ip,
@@ -67,7 +67,7 @@ async def security_headers(request: Request, call_next):
 
 
 class Question(BaseModel):
-    q: str = Field(min_length=2, max_length=settings.max_question_chars)
+    q: CleanText = Field(min_length=2, max_length=settings.max_question_chars)
 
 
 def guard_demo(request: Request, space: str) -> None:

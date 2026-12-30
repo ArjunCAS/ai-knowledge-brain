@@ -32,6 +32,8 @@ def _make_engine(url: str):
 
 engine = _make_engine(settings.database_url)
 
+MAX_ID = 2**31 - 1  # Postgres INTEGER. Asking for a bigger id is an error there, not an empty result.
+
 
 def init_db() -> None:
     """Create the extension, tables and indexes. Safe to call repeatedly."""
@@ -84,11 +86,15 @@ def list_items(space: str) -> list[Item]:
 
 
 def get_item(item_id: int, space: str) -> Item | None:
+    if item_id > MAX_ID:
+        return None
     with Session(engine) as session:
         return session.exec(select(Item).where(Item.id == item_id, Item.space == space)).first()
 
 
 def delete_item(item_id: int, space: str) -> bool:
+    if item_id > MAX_ID:
+        return False
     with Session(engine) as session:
         gone = session.exec(delete(Item).where(Item.id == item_id, Item.space == space))
         session.commit()
