@@ -288,12 +288,11 @@ article.focused mark {
   margin-top: 8px;
 }
 
-.unused li {
-  padding: 3px 0;
-}
-
+/* The padding is on the link, not the row, so there is more to tap. */
 .unused a,
 .titles a {
+  display: inline-block;
+  padding: 5px 0;
   text-decoration-color: var(--line);
   text-underline-offset: 4px;
 }
@@ -310,7 +309,6 @@ article.focused mark {
 }
 
 .titles li {
-  padding: 5px 0;
   break-inside: avoid;
 }
 

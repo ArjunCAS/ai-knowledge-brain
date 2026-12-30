@@ -9,7 +9,8 @@
 </button>
 
 @if (open()) {
-  <div class="body" id="how-body">
+  <!-- Nothing inside takes focus, so the panel itself must, or the keyboard can't scroll it. -->
+  <div class="body" id="how-body" role="region" aria-label="How it was answered" tabindex="0">
     <h3>Where the time went</h3>
     <div class="steps">
       @for (s of steps(); track s.name) {
