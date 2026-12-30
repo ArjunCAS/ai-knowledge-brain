@@ -1,106 +1,96 @@
-import {
-  Component,
-  computed,
-  effect,
-  ElementRef,
-  inject,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, ElementRef, inject, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Icon } from '../core/icon';
 import { Library } from '../core/library';
-import { Citation } from '../core/models';
+import { Citation, Subject } from '../core/models';
+import { PlainText } from '../core/plain-text';
+import { Reading } from '../core/reading';
 import { Session } from '../core/session';
-import { AskStore } from './ask-store';
-import { HowItWasAnswered } from './how';
+import { Legend } from '../notes/legend';
+import { AskStore, Run } from './ask-store';
+import { HowItGotThere } from './how';
 
-const EXAMPLES = [
-  'My container keeps getting killed while it builds on Railway. What should I change?',
-  'Why did restarting the servers make the checkout outage worse?',
-  "My coffee filter isn't dripping at all. What do I do?",
+const EXAMPLES: { subject: Subject; question: string }[] = [
+  {
+    subject: 'operations',
+    question: 'Why did restarting the servers make the checkout outage worse?',
+  },
+  { subject: 'code', question: 'How do I roll back a bad release?' },
+  { subject: 'everyday', question: "My coffee filter isn't dripping. What do I do?" },
 ];
 const UNANSWERABLE = 'Which hotel should I book in Coonoor?';
 
 @Component({
   selector: 'app-ask',
-  imports: [FormsModule, RouterLink, HowItWasAnswered],
+  imports: [FormsModule, HowItGotThere, Icon, Legend, PlainText, RouterLink],
   templateUrl: './ask.html',
   styleUrl: './ask.css',
 })
 export class AskPage {
   protected readonly store = inject(AskStore);
   protected readonly library = inject(Library);
+  protected readonly reading = inject(Reading);
   protected readonly session = inject(Session);
 
   protected readonly examples = EXAMPLES;
   protected readonly unanswerable = UNANSWERABLE;
-  protected readonly draft = signal('');
-  protected readonly showHow = signal(false);
-  /** Passage being pointed at, so its claim and its quote stand out together. */
-  protected readonly focus = signal<number | null>(null);
+  private readonly box = viewChild.required<ElementRef<HTMLTextAreaElement>>('question');
 
-  protected readonly noteCount = computed(() =>
-    this.library.notes.hasValue() ? this.library.notes.value().length : 0,
+  protected readonly hasLooseClaims = computed(() =>
+    this.store.citations().some((citation) => this.isLoose(citation)),
   );
-  protected readonly summary = computed(() => {
-    const trace = this.store.trace();
-    if (!trace) return '';
-    const notes = new Set(this.store.passages().map((p) => p.item_id)).size;
-    return `Read ${notes} of ${this.noteCount()} notes in ${(trace.total_ms / 1000).toFixed(1)} seconds`;
-  });
-
-  private readonly proof = viewChild<ElementRef<HTMLElement>>('proof');
-
-  constructor() {
-    // A new space is a different set of notes, so an answer from the old one would mislead.
-    effect(() => {
-      const space = this.session.space();
-      untracked(() => {
-        if (this.store.status() !== 'idle' && this.store.space() !== space) this.store.clear();
-      });
-    });
-  }
 
   protected ask(question: string): void {
     const q = question.trim();
     if (q.length < 2) return;
-    this.draft.set('');
-    this.showHow.set(false);
+    this.reading.close();
     void this.store.ask(q);
   }
 
-  protected inkOf(citation: Citation): string {
-    const [first, second] = citation.sources.map((s) => `var(--ink-${this.store.inks().get(s.n)})`);
-    // Two sources share the claim: one ink on the upper half, the other on the lower.
-    return second
-      ? `linear-gradient(${first} 50%, ${second} 50%)`
-      : `linear-gradient(${first}, ${first})`;
+  /** Enter asks. Shift+Enter starts a new line, and Enter inside an input method picks a word. */
+  protected enter(event: Event): void {
+    const { shiftKey, isComposing } = event as KeyboardEvent;
+    if (shiftKey || isComposing) return;
+    event.preventDefault();
+    if (!this.store.busy()) this.ask(this.store.draft());
   }
 
-  /** The number shown on a claim matches the number on its source. */
-  protected label(n: number): number {
-    return [...this.store.inks().keys()].indexOf(n) + 1;
+  protected askSomethingElse(): void {
+    this.reading.close();
+    this.store.clear();
+    this.box().nativeElement.focus();
   }
 
-  protected isFocused(citation: Citation): boolean {
-    const n = this.focus();
-    return n !== null && citation.sources.some((s) => s.n === n);
+  protected reopen(run: Run): void {
+    this.reading.close();
+    this.store.reopen(run);
   }
 
-  protected isWeak(citation: Citation): boolean {
-    return citation.sources.every((s) => s.weak);
+  protected isLoose(citation: Citation): boolean {
+    return citation.sources.every((source) => source.weak);
   }
 
-  protected showSource(citation: Citation): void {
-    this.showHow.set(false);
-    const n = citation.sources[0].n;
-    this.focus.set(n);
-    requestAnimationFrame(() =>
-      this.proof()
-        ?.nativeElement.querySelector(`[data-n="${n}"]`)
-        ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
-    );
+  /** The notes behind a claim, with the number and colour they have on the map. */
+  protected notesOf(citation: Citation): { id: number; number: number; subject: string }[] {
+    const ids = new Set(citation.sources.map((source) => this.store.noteOf(source)));
+    return [...ids].flatMap((id) => {
+      const cited = id === null ? undefined : this.store.cited().get(id);
+      if (id === null || !cited) return [];
+      const subject = this.library.byId().get(id)?.subject ?? 'none';
+      return [{ id, number: cited.number, subject }];
+    });
+  }
+
+  protected point(claim: number | null): void {
+    this.store.claim.set(claim);
+    if (claim !== null) this.store.pickedStage.set(null);
+  }
+
+  /** The link opens the note. This picks the sentence to show there. */
+  protected markQuote(citation: Citation): void {
+    const source = citation.sources[0];
+    const id = this.store.noteOf(source);
+    if (id !== null) this.reading.mark.set({ id, text: this.store.quoteOf(source).text });
   }
 }

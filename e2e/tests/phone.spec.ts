@@ -1,15 +1,17 @@
 import type { Page } from '@playwright/test';
 import {
+  animationsDone,
   answered,
+  cells,
   claims,
-  drawerButton,
   emptyPrivateBrain,
   expect,
   mainHeading,
+  markedSentence,
   notesInList,
+  noteTitle,
   save,
   signIn,
-  sources,
   test,
 } from './base';
 
@@ -27,7 +29,7 @@ test('no page scrolls sideways, even with very long words', async ({ page }) => 
   );
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const path of ['/', '/notes', `/notes/${id}`, '/add', '/usage']) {
+    for (const path of ['/', '/notes', `/notes?note=${id}`, '/add', '/usage']) {
       await page.goto(path);
       await expect(mainHeading(page)).toBeAttached();
       await expectNoSidewaysScroll(page, `${path} at ${width}`);
@@ -35,22 +37,24 @@ test('no page scrolls sideways, even with very long words', async ({ page }) => 
   }
 });
 
-test('asking works by touch, and the sources are reachable', async ({ page }) => {
+test('asking works by touch, and a claim opens its note', async ({ page }) => {
   await page.goto('/');
   await page.locator('.examples button').nth(1).tap();
   await answered(page);
   await claims(page).first().tap();
-  await expect(sources(page).first()).toBeInViewport();
-  await drawerButton(page).tap();
-  await expect(page.locator('app-how table')).toBeVisible();
-  await expectNoSidewaysScroll(page, 'the open drawer');
+  await expect(markedSentence(page)).toBeInViewport();
+  await expectNoSidewaysScroll(page, 'the open note');
+  await page.getByRole('button', { name: 'Back to the map' }).tap();
+  await expect(page.locator('app-reader')).toHaveCount(0);
+  await page.locator('app-how button').nth(1).tap();
+  await expect(page.locator('app-map small').first()).toBeAttached();
 });
 
 test('finding and opening a note works by touch', async ({ page }) => {
   await page.goto('/notes');
   await page.locator('#find').fill('kafka');
   await notesInList(page).first().tap();
-  await expect(page.locator('article h1')).toContainText('Kafka');
+  await expect(noteTitle(page)).toContainText('Kafka');
 });
 
 test('the sign-in box fits, and the question box stays in view', async ({ page }) => {
@@ -63,7 +67,7 @@ test('the sign-in box fits, and the question box stays in view', async ({ page }
 test('everything you tap is at least 24 pixels tall', async ({ page }) => {
   /** Probes 11px above and below the middle, so an enlarged tap area around a link counts too. */
   const tooSmall = () =>
-    page.locator('a:visible, button:visible, .claim').evaluateAll((targets) =>
+    page.locator(':is(a, button):not([inert] *):visible').evaluateAll((targets) =>
       targets
         .filter((target) => {
           target.scrollIntoView({ block: 'center' });
@@ -76,7 +80,7 @@ test('everything you tap is at least 24 pixels tall', async ({ page }) => {
     );
 
   await page.goto('/');
-  await expect(page.locator('.titles a').first()).toBeVisible();
+  await expect(cells(page).first()).toBeVisible();
   expect.soft(await tooSmall(), 'home').toEqual([]);
   await page.locator('.examples button').nth(1).tap();
   await answered(page);
@@ -85,6 +89,7 @@ test('everything you tap is at least 24 pixels tall', async ({ page }) => {
   await expect(notesInList(page).first()).toBeVisible();
   expect.soft(await tooSmall(), 'notes').toEqual([]);
   await notesInList(page).first().tap();
-  await expect(page.locator('article h1')).toBeVisible();
+  await expect(noteTitle(page)).toBeVisible();
+  await animationsDone(page);
   expect.soft(await tooSmall(), 'one note').toEqual([]);
 });

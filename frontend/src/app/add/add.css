@@ -1,39 +1,18 @@
-:host {
-  overflow: auto;
-  padding: clamp(16px, 3vh, 36px) var(--pad) 64px;
-}
-
-form {
-  max-width: 760px;
-}
-
-h1 {
-  font-size: clamp(28px, 2.7vw, 40px);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
 label {
   display: block;
-  margin: 26px 0 8px;
-  font-weight: 500;
+  margin: 18px 0 8px;
+  font-weight: 550;
 }
 
 textarea {
+  line-height: 1.5;
   resize: vertical;
-  line-height: 1.6;
 }
 
-.problem {
-  margin-top: 18px;
+.primary {
+  margin: 18px 0;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-  margin-top: 24px;
-  color: var(--soft);
+[role='status'] {
+  overflow-wrap: anywhere;
 }

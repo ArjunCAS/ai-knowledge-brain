@@ -2,6 +2,18 @@
 
 export type Space = 'demo' | 'private';
 
+export const SUBJECTS = {
+  operations: 'Operations',
+  databases: 'Databases',
+  systems: 'Systems',
+  web: 'Web',
+  code: 'Code',
+  security: 'Security',
+  ai: 'AI',
+  everyday: 'Everyday',
+};
+export type Subject = keyof typeof SUBJECTS;
+
 export interface NoteSummary {
   id: number;
   type: 'note' | 'url';
@@ -9,6 +21,8 @@ export interface NoteSummary {
   source: string | null;
   summary: string | null;
   tags: string[];
+  /** Null until Gemini has read the note. */
+  subject: Subject | null;
   status: 'ready' | 'pending';
   created_at: string;
 }
@@ -79,19 +93,12 @@ export type AskEvent =
   | { name: 'done'; data: { found: boolean; cited: number[] } }
   | { name: 'problem'; data: { message: string } };
 
-export interface Point {
+/** Where a note sits on the map, and the notes closest to it in meaning. */
+export interface MapPoint {
+  id: number;
   x: number;
   y: number;
-}
-
-export interface ChartData {
-  points: (Point & { id: number; title: string })[];
-  regions: (Point & { label: string })[];
-}
-
-export interface SearchResult {
-  results: Passage[];
-  pin: Point | null;
+  near: number[];
 }
 
 export interface OperationStats {

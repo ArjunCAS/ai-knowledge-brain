@@ -1,96 +1,58 @@
 <h1 class="sr">Notes</h1>
-
-@if (library.chart.value().points.length) {
-  <app-chart
-    [data]="library.chart.value()"
-    [pin]="results()?.pin ?? null"
-    [hits]="hits()"
-    [(hovered)]="hovered"
-    (openNote)="open($event)"
-  />
+@if (library.ready() && !library.notes().length) {
+  <p class="lead">Nothing is saved yet. Add a note or a link to start.</p>
+  <a class="primary" routerLink="/add">Add a note</a>
 } @else {
-  <div class="empty">
-    @if (library.notes.isLoading() || library.chart.isLoading()) {
-      <p>Laying out your notes.</p>
-    } @else if (library.notes.error()) {
-      <p class="problem">The notes couldn't be loaded.</p>
-      <button class="primary" (click)="library.notes.reload(); library.chart.reload()">
-        Try again
-      </button>
-    } @else if (library.notes.value().length) {
-      <p>Save three notes and they appear here as a chart, with similar ones close together.</p>
-      <a class="primary" routerLink="/add">Add a note</a>
-    } @else {
-      <p>Nothing is saved yet. Add a note or a link to start.</p>
-      <a class="primary" routerLink="/add">Add a note</a>
-    }
-  </div>
-}
-
-<section>
-  <form (ngSubmit)="search()" role="search">
-    <label class="sr" for="find">Find notes</label>
+  <form class="box" role="search" (ngSubmit)="explore.search()">
+    <label class="sr" for="find">Find a note</label>
     <input
       id="find"
       name="find"
       type="search"
       autocomplete="off"
       maxlength="500"
-      placeholder="Filter or search"
-      [ngModel]="query()"
-      (ngModelChange)="edit($event)"
+      placeholder="Find a note, or describe it"
+      [ngModel]="explore.query()"
+      (ngModelChange)="explore.edit($event)"
     />
-    <button class="primary" [disabled]="query().trim().length < 2 || searching()">
-      {{ searching() ? 'Searching' : 'Search' }}
+    <button
+      aria-label="Search by meaning"
+      [disabled]="explore.query().trim().length < 2 || explore.searching()"
+    >
+      <app-icon name="search" />
     </button>
   </form>
-  @if (problem()) {
-    <p class="problem" role="alert">{{ problem() }}</p>
+  <app-legend />
+
+  @if (explore.problem()) {
+    <p class="problem" role="alert">{{ explore.problem() }}</p>
+  }
+  <p class="count" role="status">{{ count() }}</p>
+  @if (explore.results()) {
+    <button class="quiet" (click)="explore.edit('')">Show all notes</button>
   }
 
-  @if (results(); as found) {
-    <p class="count">
-      Closest in meaning to your search.
-      <button class="quiet" (click)="clear()">Show all notes</button>
-    </p>
-    <ul>
-      @for (r of found.results; track r.chunk_id) {
-        <li
-          [class.on]="hovered() === r.item_id"
-          (mouseenter)="hovered.set(r.item_id)"
-          (mouseleave)="hovered.set(null)"
+  <ul class="list">
+    @for (note of explore.shown(); track note.id) {
+      <li>
+        <a
+          [routerLink]="[]"
+          [queryParams]="{ note: note.id }"
+          [state]="reading.step()"
+          [class.on]="explore.hovered() === note.id"
+          (click)="markPassage(note)"
+          (mouseenter)="explore.hovered.set(note.id)"
+          (mouseleave)="explore.hovered.set(null)"
+          (focus)="explore.hovered.set(note.id)"
+          (blur)="explore.hovered.set(null)"
         >
-          <a [routerLink]="['/notes', r.item_id]" [state]="{ quote: r.text }">{{ r.title }}</a>
-          <p class="clip">{{ r.text }}</p>
-        </li>
-      } @empty {
-        <li>Nothing here is close to that.</li>
-      }
-    </ul>
-  } @else {
-    <p class="count">
-      @if (query().trim()) {
-        {{ filtered().length }} of {{ library.notes.value().length }} notes contain that. Press
-        Search to look by meaning.
-      } @else {
-        {{ library.notes.value().length }} notes, newest first
-      }
-    </p>
-    <ul>
-      @for (n of filtered(); track n.id) {
-        <li
-          [class.on]="hovered() === n.id"
-          (mouseenter)="hovered.set(n.id)"
-          (mouseleave)="hovered.set(null)"
-        >
-          <a [routerLink]="['/notes', n.id]">{{ n.title }}</a>
-          @if (n.status === 'pending') {
-            <p class="pending">Saved, but not summarised yet. Open it to finish.</p>
-          } @else if (n.summary) {
-            <p class="clip">{{ n.summary }}</p>
-          }
-        </li>
-      }
-    </ul>
-  }
-</section>
+          <span class="chip" [class]="'s-' + (note.subject ?? 'none')">
+            <app-icon [name]="note.subject ?? 'waiting'" />
+          </span>
+          <b>{{ note.title }}</b>
+          <small [class.pending]="note.status === 'pending'">{{ preview(note) }}</small>
+        </a>
+      </li>
+    }
+  </ul>
+}

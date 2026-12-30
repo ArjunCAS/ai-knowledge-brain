@@ -1,4 +1,4 @@
-import { answerSegments, mergeCitations, quoteSegments } from './segments';
+import { answerSegments, keepOptionsWhole, markSentences, mergeCitations } from './segments';
 
 const source = (n: number) => ({ n, quote_start: 0, quote_end: 1, support: 1, weak: false });
 
@@ -23,22 +23,35 @@ describe('mergeCitations', () => {
   });
 });
 
-describe('quoteSegments', () => {
-  it('joins overlapping quotes', () => {
-    expect(
-      quoteSegments('abcdefgh', [
-        [4, 6],
-        [1, 3],
-        [2, 5],
-      ]),
-    ).toEqual([
-      { text: 'a', quoted: false },
-      { text: 'bcdef', quoted: true },
-      { text: 'gh', quoted: false },
+describe('markSentences', () => {
+  const text = 'One here. Two here. Three here.';
+
+  it('marks the main sentence and the others, and keeps every character', () => {
+    const pieces = markSentences(text, 'Two here.', ['Three here.', 'Two here.']);
+    expect(pieces.map((p) => p.text).join('')).toBe(text);
+    expect(pieces.filter((p) => p.mark)).toEqual([
+      { text: 'Two here.', mark: 'main' },
+      { text: 'Three here.', mark: 'other' },
     ]);
   });
 
-  it('ignores an empty quote', () => {
-    expect(quoteSegments('abc', [[0, 0]])).toEqual([{ text: 'abc', quoted: false }]);
+  it('ignores a sentence that is empty or not in the note', () => {
+    expect(markSentences(text, '', ['Four here.'])).toEqual([{ text, mark: null }]);
+  });
+
+  it('marks overlapping sentences once', () => {
+    const pieces = markSentences(text, 'One here. Two here.', ['Two here.']);
+    expect(pieces.filter((p) => p.mark)).toEqual([{ text: 'One here. Two here.', mark: 'main' }]);
+  });
+});
+
+describe('keepOptionsWhole', () => {
+  it('finds command options, but leaves ordinary hyphens alone', () => {
+    const whole = (text: string) =>
+      keepOptionsWhole(text)
+        .filter((piece) => piece.whole)
+        .map((piece) => piece.text);
+    expect(whole('git revert -m 1, or git reset --hard')).toEqual(['-m', '--hard']);
+    expect(whole('a well-known on-call rule')).toEqual([]);
   });
 });

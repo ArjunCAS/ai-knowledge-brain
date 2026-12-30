@@ -6,16 +6,17 @@ import { Session } from './core/session';
 const ownerOnly = () => inject(Session).signedIn() || inject(Router).createUrlTree(['/']);
 
 export const routes: Routes = [
-  { path: '', component: AskPage, title: 'Ask | Knowledge Brain' },
+  { path: '', pathMatch: 'full', component: AskPage, title: 'Ask | Knowledge Brain' },
   {
     path: 'notes',
     title: 'Notes | Knowledge Brain',
     loadComponent: () => import('./notes/notes').then((m) => m.NotesPage),
   },
   {
+    // The address notes used to have. An open note is now ?note=12 on whichever page it was opened from.
     path: 'notes/:id',
-    title: 'Note | Knowledge Brain',
-    loadComponent: () => import('./notes/note').then((m) => m.NotePage),
+    redirectTo: ({ params }) =>
+      inject(Router).createUrlTree(['/notes'], { queryParams: { note: params['id'] } }),
   },
   {
     path: 'add',

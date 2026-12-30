@@ -31,25 +31,37 @@ export function mergeCitations(all: Citation[], next: Citation): Citation[] {
   return [...all, next];
 }
 
-/** Cut a passage around its quoted ranges, joining ranges that overlap. */
-export function quoteSegments(
-  text: string,
-  ranges: [number, number][],
-): { text: string; quoted: boolean }[] {
-  const joined: [number, number][] = [];
-  for (const [start, end] of [...ranges].sort((a, b) => a[0] - b[0])) {
-    if (end <= start) continue;
-    const last = joined.at(-1);
-    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
-    else joined.push([start, end]);
+export interface MarkedPiece {
+  text: string;
+  mark: 'main' | 'other' | null;
+}
+
+/** Cut a note around the sentences to mark: the one the reader came for, and the others that were used. */
+export function markSentences(text: string, main: string, others: string[]): MarkedPiece[] {
+  const ranges: { start: number; end: number; mark: 'main' | 'other' }[] = [];
+  for (const [n, quote] of [main, ...others].entries()) {
+    const start = quote ? text.indexOf(quote) : -1;
+    const end = start + quote.length;
+    if (start < 0 || ranges.some((r) => start < r.end && r.start < end)) continue;
+    ranges.push({ start, end, mark: n === 0 ? 'main' : 'other' });
   }
-  const out: { text: string; quoted: boolean }[] = [];
+  ranges.sort((a, b) => a.start - b.start);
+
+  const out: MarkedPiece[] = [];
   let at = 0;
-  for (const [start, end] of joined) {
-    if (start > at) out.push({ text: text.slice(at, start), quoted: false });
-    out.push({ text: text.slice(start, end), quoted: true });
+  for (const { start, end, mark } of ranges) {
+    if (start > at) out.push({ text: text.slice(at, start), mark: null });
+    out.push({ text: text.slice(start, end), mark });
     at = end;
   }
-  if (at < text.length) out.push({ text: text.slice(at), quoted: false });
+  if (at < text.length) out.push({ text: text.slice(at), mark: null });
   return out;
+}
+
+/** Cut text around command options, so "-m" or "--force" never breaks after its dash. */
+export function keepOptionsWhole(text: string): { text: string; whole: boolean }[] {
+  return text
+    .split(/(?<=^|\s)(--?[a-z][\w-]*)/i)
+    .map((piece, i) => ({ text: piece, whole: i % 2 === 1 }))
+    .filter((piece) => piece.text);
 }

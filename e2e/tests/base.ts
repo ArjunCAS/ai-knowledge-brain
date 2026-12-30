@@ -54,8 +54,9 @@ export async function save(page: Page, text: string, title = '') {
   await page.locator('#text').fill(text);
   if (title) await page.locator('#title').fill(title);
   await page.getByRole('button', { name: /^Save (note|page)$/ }).click();
-  await page.waitForURL(/\/notes\/\d+/);
-  return Number(page.url().split('/').pop());
+  const link = page.getByRole('status').getByRole('link').first();
+  await expect(link).toBeVisible({ timeout: 30_000 });
+  return Number((await link.getAttribute('href'))!.split('note=')[1]);
 }
 
 export async function ask(page: Page, question: string) {
@@ -63,12 +64,45 @@ export async function ask(page: Page, question: string) {
   await page.getByLabel('Your question').press('Enter');
 }
 
-/** The drawer's button appears when the answer is complete. */
-export const drawerButton = (page: Page) =>
-  page.getByRole('button', { name: 'How it was answered' });
-export const answered = (page: Page) => expect(drawerButton(page)).toBeVisible({ timeout: 40_000 });
+/** "How it got there" appears when the answer is complete. */
+export const answered = (page: Page) =>
+  expect(page.locator('app-how')).toBeVisible({ timeout: 40_000 });
 
+export const mainHeading = (page: Page) => page.locator('main h1');
 export const claims = (page: Page) => page.locator('.claim');
-export const sources = (page: Page) => page.locator('aside article');
-export const notesInList = (page: Page) => page.locator('app-notes section li');
-export const mainHeading = (page: Page) => page.getByRole('heading', { level: 1 });
+export const notesInList = (page: Page) => page.locator('app-notes .list li');
+
+// The map: one cell per note, and the sentence it was quoted for.
+export const cells = (page: Page) => page.locator('app-map path');
+export const quotes = (page: Page) => page.locator('app-map q');
+
+// The open note.
+export const noteTitle = (page: Page) => page.locator('app-reader h2').first();
+export const markedSentence = (page: Page) => page.locator('app-reader mark.main');
+
+/** Wait until an opening note has unfolded. */
+export const animationsDone = (page: Page) =>
+  page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+
+/** Wait until the cells stop moving. */
+export async function settled(page: Page) {
+  await expect(cells(page).first()).toBeVisible();
+  await page.evaluate(async () => {
+    const shapes = () =>
+      [...document.querySelectorAll('app-map path')].map((path) => path.getAttribute('d')).join();
+    let before: string;
+    do {
+      before = shapes();
+      await new Promise((done) => setTimeout(done, 500)); // the words get their final size last
+    } while (before !== shapes());
+  });
+}
+
+/** Click the middle of a cell, as a person would. Its text lets the click through to the shape. */
+export async function clickCell(page: Page, title: string) {
+  await settled(page);
+  const label = page.locator('app-map .label').filter({ hasText: title });
+  await label.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const box = (await label.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}

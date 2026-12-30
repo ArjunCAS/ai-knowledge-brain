@@ -1,0 +1,196 @@
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--ground);
+  --side: clamp(22px, 4vw, 60px);
+}
+
+article {
+  min-height: 100%;
+  outline: 0;
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 18px 76px 20px var(--side);
+  background: var(--c);
+  color: var(--on-colour);
+}
+
+.top p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.top app-icon {
+  font-size: 18px;
+}
+
+.top h2,
+.missing h2 {
+  margin-top: 6px;
+  max-width: 30ch;
+  font-size: clamp(24px, 2.3vw, 36px);
+  font-weight: 730;
+  font-stretch: 108%;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.shut {
+  position: absolute;
+  right: 18px;
+  top: 16px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  background: var(--on-colour);
+  color: #fff;
+  font-size: 22px;
+}
+
+/* The button sits on the colour of the note, where the usual blue outline can disappear. */
+.shut:focus-visible {
+  outline-color: var(--on-colour);
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: clamp(24px, 3vw, 52px);
+  padding: 28px var(--side) 60px;
+}
+
+.text {
+  max-width: 66ch;
+  font-size: 17.5px;
+  line-height: 1.66;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  margin-bottom: 1.05em;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1.1em;
+  color: var(--soft);
+}
+
+.content {
+  white-space: pre-line;
+}
+
+mark {
+  margin: 0 -3px;
+  border-radius: 4px;
+  padding: 2px 3px;
+  background: color-mix(in srgb, var(--c) 38%, var(--ground));
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+mark.main:not(.soft-mark) {
+  background: var(--c);
+  color: var(--on-colour);
+}
+
+.pending {
+  margin-bottom: 28px;
+  border-radius: 14px;
+  padding: 18px 20px 20px;
+  background: var(--field);
+}
+
+.pending h3 {
+  font-size: 18px;
+  font-weight: 680;
+}
+
+.pending p {
+  margin: 4px 0 14px;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+aside {
+  align-self: start;
+  position: sticky;
+  top: 130px;
+}
+
+aside h3 {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+aside :is(ul, p) {
+  margin-bottom: 20px;
+}
+
+aside p {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.near {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: center;
+  gap: 11px;
+  margin: 0 -7px;
+  border-radius: 11px;
+  padding: 7px;
+  font-size: 15px;
+  font-weight: 520;
+  line-height: 1.25;
+}
+
+.near:hover {
+  background: var(--field);
+}
+
+.source {
+  overflow-wrap: anywhere;
+}
+
+.remove {
+  color: var(--bad);
+}
+
+.missing {
+  padding: 40px var(--side);
+}
+
+.missing p {
+  margin: 12px 0 24px;
+}
+
+@media (max-width: 1180px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  aside {
+    position: static;
+  }
+}
+
+@media (max-width: 899px) {
+  :host {
+    position: fixed;
+  }
+}

@@ -1,78 +1,13 @@
-<button
-  class="handle"
-  [attr.aria-expanded]="open()"
-  aria-controls="how-body"
-  (click)="open.set(!open())"
->
-  <span>How it was answered</span>
-  <span class="hint">{{ open() ? 'Close' : 'Open' }}</span>
-</button>
-
-@if (open()) {
-  <!-- Nothing inside takes focus, so the panel itself must, or the keyboard can't scroll it. -->
-  <div class="body" id="how-body" role="region" aria-label="How it was answered" tabindex="0">
-    <h3>Where the time went</h3>
-    <div class="steps">
-      @for (s of steps(); track s.name) {
-        <span class="name">{{ s.name }}</span>
-        <div class="track">
-          <div
-            class="bar"
-            [class.us]="s.by === 'us'"
-            [style.left.%]="s.left"
-            [style.width.%]="s.width"
-          ></div>
-          <span
-            class="ms"
-            [style.left.%]="
-              s.place === 'after' ? s.left + s.width : s.place === 'inside' ? s.left : null
-            "
-            [style.right.%]="s.place === 'before' ? 100 - s.left : null"
-            >{{ s.ms | number }} ms</span
-          >
-        </div>
-      }
-    </div>
-
-    @if (trace().input_tokens) {
-      <p class="tokens">
-        {{ trace().model }} read {{ trace().input_tokens }} tokens and wrote
-        {{ trace().output_tokens
-        }}{{
-          trace().thinking_tokens
-            ? ', after ' + trace().thinking_tokens + ' hidden thinking tokens'
-            : ''
-        }}.
-      </p>
-    }
-
-    <h3>Passages considered</h3>
-    <p class="explain">
-      Two searches run: one by meaning, one by exact words. Their rankings are merged, and the
-      marked passages go to the model: the best five, with at most two from any one note.
-    </p>
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">Note</th>
-          <th scope="col">Similarity</th>
-          <th scope="col">By meaning</th>
-          <th scope="col">By words</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (c of trace().candidates; track c.chunk_id) {
-          <tr [class.read]="c.read" [class.last]="$index === lastRead()">
-            <td>
-              <span class="fill" [style.width.%]="bar(c.similarity)"></span>
-              <span class="title">{{ c.title }}</span>
-            </td>
-            <td>{{ c.similarity?.toFixed(2) ?? 'none' }}</td>
-            <td>{{ c.meaning_rank ?? 'not found' }}</td>
-            <td>{{ c.word_rank ?? 'not found' }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-}
+<h2>
+  How it got there <span>{{ total() }}</span>
+</h2>
+<div class="steps" role="group" aria-label="Steps">
+  @for (step of steps(); track step.stage) {
+    <button [attr.aria-pressed]="store.stage() === step.stage" (click)="pick(step.stage)">
+      <b>{{ step.notes }}</b>
+      {{ step.stage }}
+      <i [style.width.%]="step.width"></i>
+    </button>
+  }
+</div>
+<p>{{ explanation() }}</p>

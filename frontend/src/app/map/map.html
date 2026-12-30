@@ -1,0 +1,36 @@
+<svg>
+  @for (cell of cells(); track cell.id) {
+    <path
+      #path
+      class="cell"
+      [class]="'s-' + cell.subject + ' ' + cell.look"
+      (click)="picked.emit(cell.id)"
+      (pointerenter)="point($event, cell.id)"
+      (pointerleave)="point($event, null)"
+    />
+  }
+</svg>
+<div class="labels">
+  @for (cell of cells(); track cell.id) {
+    <div #label class="label" [class]="'s-' + cell.subject + ' ' + cell.look">
+      @if (cell.quote; as quote) {
+        <p class="head">
+          <i>{{ quote.number }}</i>
+          <b>{{ cell.title }}</b>
+        </p>
+        @if (quote.text) {
+          <q><app-text [text]="quote.text" /></q>
+        }
+        @if (quote.loose) {
+          <small>{{ loose }}</small>
+        }
+      } @else {
+        <app-icon [name]="cell.subject === 'none' ? 'waiting' : cell.subject" />
+        <b>{{ cell.title }}</b>
+        @if (cell.extra) {
+          <small>{{ cell.extra }}</small>
+        }
+      }
+    </div>
+  }
+</div>

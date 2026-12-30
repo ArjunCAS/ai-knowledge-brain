@@ -1,118 +1,185 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { AskError, askStream } from '../core/ask-stream';
-import { Citation, ReadPassage, Space, Trace } from '../core/models';
-import { answerSegments, mergeCitations, quoteSegments } from '../core/segments';
+import { Citation, CitedSource, ReadPassage, Space, Trace } from '../core/models';
+import { answerSegments, mergeCitations } from '../core/segments';
 import { Session } from '../core/session';
 
-type Status = 'idle' | 'finding' | 'writing' | 'done' | 'stopped' | 'failed';
+/** One question and everything that came back for it. */
+export interface Run {
+  question: string;
+  space: Space;
+  status: 'finding' | 'writing' | 'done' | 'stopped' | 'failed';
+  text: string;
+  citations: Citation[];
+  passages: ReadPassage[];
+  trace: Trace | null;
+  found: boolean;
+  problem: string;
+}
 
-export const INKS = 5;
+/** The steps from all notes to the quoted ones. The map can show each of them. */
+export type Stage = 'compared' | 'shortlisted' | 'read' | 'quoted';
 
-/** The current question and its answer. It outlives the page, so visiting a note loses nothing. */
+export interface Quote {
+  text: string;
+  loose: boolean; // too few words in common with the claim
+}
+
+export interface CitedNote {
+  number: number;
+  quotes: Quote[];
+}
+
+const NO_CITATIONS: Citation[] = [];
+const NO_PASSAGES: ReadPassage[] = [];
+
+/** The current question and its answer. It outlives the page, so visiting another one loses nothing. */
 @Injectable({ providedIn: 'root' })
 export class AskStore {
   private readonly session = inject(Session);
-  private running?: AbortController;
+  private request?: AbortController;
 
-  readonly question = signal('');
-  readonly status = signal<Status>('idle');
-  readonly text = signal('');
-  readonly citations = signal<Citation[]>([]);
-  readonly passages = signal<ReadPassage[]>([]);
-  readonly trace = signal<Trace | null>(null);
-  readonly found = signal(true);
-  readonly problem = signal('');
-  /** Which space the answer came from: links must keep working after a switch. */
-  readonly space = signal<Space>('demo');
+  readonly draft = signal('');
+  readonly run = signal<Run | null>(null);
+  /** Earlier questions, newest first. */
+  readonly past = signal<Run[]>([]);
+  /** The step picked by the reader. Null follows the answer. */
+  readonly pickedStage = signal<Stage | null>(null);
+  /** The claim being pointed at, as an index into the citations. */
+  readonly claim = signal<number | null>(null);
 
+  readonly status = computed(() => this.run()?.status ?? 'idle');
   readonly busy = computed(() => this.status() === 'finding' || this.status() === 'writing');
-  readonly segments = computed(() => answerSegments(this.text(), this.citations()));
+  readonly citations = computed(() => this.run()?.citations ?? NO_CITATIONS);
+  readonly passages = computed(() => this.run()?.passages ?? NO_PASSAGES);
+  readonly trace = computed(() => this.run()?.trace ?? null);
+  readonly segments = computed(() => answerSegments(this.run()?.text ?? '', this.citations()));
 
-  /** Passage number to ink, in the order the answer first cites them. */
-  readonly inks = computed(() => {
-    const inks = new Map<number, number>();
-    for (const c of this.citations()) {
-      for (const s of c.sources) if (!inks.has(s.n)) inks.set(s.n, inks.size % INKS);
+  readonly readIds = computed(() => new Set(this.passages().map((p) => p.item_id)));
+
+  /** Cited notes, numbered in the order the answer uses them, with the sentences it used. */
+  readonly cited = computed(() => {
+    const notes = new Map<number, CitedNote>();
+    for (const source of this.citations().flatMap((c) => c.sources)) {
+      const id = this.noteOf(source);
+      if (id === null) continue;
+      const note = notes.get(id) ?? { number: notes.size + 1, quotes: [] };
+      const quote = this.quoteOf(source);
+      if (!note.quotes.some((q) => q.text === quote.text)) note.quotes.push(quote);
+      note.quotes.sort((a, b) => Number(a.loose) - Number(b.loose)); // the best one goes first
+      notes.set(id, note);
     }
-    return inks;
+    return notes;
   });
 
-  readonly cited = computed(() =>
-    [...this.inks()].flatMap(([n, ink]) => {
-      const passage = this.passages().find((p) => p.n === n);
-      if (!passage) return [];
-      const uses = this.citations().flatMap((c) => c.sources.filter((s) => s.n === n));
-      const quotes = uses.map((s): [number, number] => [s.quote_start, s.quote_end]);
-      return [
-        {
-          passage,
-          ink,
-          weak: uses.every((s) => s.weak),
-          parts: quoteSegments(passage.text, quotes),
-          quote: passage.text.slice(...(quotes[0] ?? [0, 0])),
-        },
-      ];
-    }),
+  readonly stage = computed<Stage>(
+    () =>
+      this.pickedStage() ??
+      (this.cited().size ? 'quoted' : this.readIds().size ? 'read' : 'compared'),
   );
 
-  /** Read by the model but not cited, one entry per note. */
-  readonly unused = computed(() => {
-    const cited = new Set(this.cited().map((c) => c.passage.item_id));
-    const rest = this.passages().filter((p) => !cited.has(p.item_id));
-    return [...new Map(rest.map((p) => [p.item_id, p])).values()];
-  });
+  constructor() {
+    // A new space is a different set of notes, so answers from the old one would mislead.
+    effect(() => {
+      this.session.space();
+      untracked(() => {
+        this.clear();
+        this.past.set([]);
+      });
+    });
+  }
+
+  /** The note behind a source, or null for a passage that never arrived. */
+  noteOf(source: CitedSource): number | null {
+    return this.passages().find((p) => p.n === source.n)?.item_id ?? null;
+  }
+
+  quoteOf(source: CitedSource): Quote {
+    const text = this.passages().find((p) => p.n === source.n)?.text ?? '';
+    return {
+      text: text.slice(source.quote_start, source.quote_end).trim(),
+      loose: source.weak,
+    };
+  }
 
   async ask(question: string): Promise<void> {
-    this.running?.abort();
-    const run = (this.running = new AbortController());
-    this.question.set(question);
-    this.space.set(this.session.space());
-    this.text.set('');
-    this.citations.set([]);
-    this.passages.set([]);
-    this.trace.set(null);
-    this.found.set(true);
-    this.problem.set('');
-    this.status.set('finding');
+    this.remember();
+    const request = (this.request = new AbortController());
+    const space = this.session.space();
+    this.draft.set(question);
+    this.pickedStage.set(null);
+    this.claim.set(null);
+    this.run.set({
+      question,
+      space,
+      status: 'finding',
+      text: '',
+      citations: [],
+      passages: [],
+      trace: null,
+      found: true,
+      problem: '',
+    });
     try {
-      for await (const event of askStream(question, this.space(), run.signal)) {
-        if (run.signal.aborted) return;
+      for await (const event of askStream(question, space, request.signal)) {
+        if (request.signal.aborted) return;
         switch (event.name) {
           case 'passages':
-            this.passages.set(event.data.passages);
+            this.change(() => ({ passages: event.data.passages }));
             break;
           case 'text':
-            this.status.set('writing');
-            this.text.update((t) => t + event.data.text);
+            this.change((run) => ({ status: 'writing', text: run.text + event.data.text }));
             break;
           case 'cite':
-            this.citations.update((all) => mergeCitations(all, event.data));
+            this.change((run) => ({ citations: mergeCitations(run.citations, event.data) }));
             break;
           case 'trace':
-            this.trace.set(event.data);
+            this.change(() => ({ trace: event.data }));
             break;
           case 'done':
-            this.found.set(event.data.found);
-            this.status.set('done');
+            this.change(() => ({ found: event.data.found, status: 'done' }));
             break;
           case 'problem':
             throw new AskError(event.data.message);
         }
       }
     } catch (e) {
-      if (run.signal.aborted) return;
-      this.problem.set(e instanceof AskError ? e.message : 'Something went wrong. Ask again.');
-      this.status.set('failed');
+      if (request.signal.aborted) return;
+      const problem = e instanceof AskError ? e.message : 'Something went wrong. Ask again.';
+      this.change(() => ({ status: 'failed', problem }));
     }
   }
 
   stop(): void {
-    this.running?.abort();
-    this.status.set(this.text() ? 'stopped' : 'idle');
+    this.request?.abort();
+    if (this.run()?.text) this.change(() => ({ status: 'stopped' }));
+    else this.run.set(null); // the question stays in the box
   }
 
+  /** Back to an empty page. A finished answer stays available under the earlier questions. */
   clear(): void {
-    this.running?.abort();
-    this.status.set('idle');
+    this.remember();
+    this.run.set(null);
+    this.draft.set('');
+    this.pickedStage.set(null);
+    this.claim.set(null);
+  }
+
+  /** Show an earlier answer again, without asking the model again. */
+  reopen(run: Run): void {
+    this.clear();
+    this.past.update((past) => past.filter((r) => r !== run));
+    this.run.set(run);
+    this.draft.set(run.question);
+  }
+
+  private change(part: (run: Run) => Partial<Run>): void {
+    this.run.update((run) => run && { ...run, ...part(run) });
+  }
+
+  private remember(): void {
+    this.request?.abort();
+    const run = this.run();
+    if (run?.status === 'done') this.past.update((past) => [run, ...past].slice(0, 5));
   }
 }

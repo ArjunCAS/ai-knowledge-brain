@@ -2,13 +2,16 @@ import {
   answered,
   APP,
   ask,
+  cells,
   claims,
-  drawerButton,
+  clickCell,
   expect,
   mainHeading,
+  markedSentence,
   notesInList,
+  noteTitle,
+  quotes,
   SAMPLE_NOTES,
-  sources,
   test,
 } from './base';
 
@@ -17,19 +20,19 @@ const ERROR_CODE = 'What does error PG-4107 mean?';
 test.describe('asking', () => {
   test.beforeEach(({ page }) => page.goto('/'));
 
-  test('home explains itself and lists the sample notes', async ({ page }) => {
+  test('home explains itself and shows the sample notes', async ({ page }) => {
     await expect(page).toHaveTitle('Ask | Knowledge Brain');
-    await expect(mainHeading(page)).toHaveText('Ask these notes anything');
-    await expect(page.locator('.titles a')).toHaveCount(SAMPLE_NOTES);
+    await expect(mainHeading(page)).toHaveText('Answers you can check');
+    await expect(cells(page)).toHaveCount(SAMPLE_NOTES);
     await expect(page.locator('nav a')).toHaveText(['Ask', 'Notes']);
   });
 
   for (const n of [0, 1, 2]) {
-    test(`example question ${n + 1} gets a cited answer`, async ({ page }) => {
+    test(`example question ${n + 1} gets an answer with quotes`, async ({ page }) => {
       await page.locator('.examples button').nth(n).click();
       await answered(page);
-      await expect(claims(page).first()).toContainText('1');
-      await expect(sources(page).first().locator('mark')).toBeVisible();
+      await expect(claims(page).first().locator('sup').first()).toHaveText('1');
+      await expect(quotes(page).first()).toBeVisible();
     });
   }
 
@@ -46,60 +49,86 @@ test.describe('asking', () => {
     expect(await box.inputValue()).toHaveLength(500);
   });
 
-  test('pointing at a claim marks its source, and the other way round', async ({ page }) => {
-    await ask(page, ERROR_CODE);
-    await answered(page);
-    await claims(page).first().hover();
-    await expect(sources(page).first()).toHaveClass(/focused/);
-    await mainHeading(page).hover();
-    await sources(page).first().hover();
-    await expect(claims(page).first()).toHaveClass(/focused/);
+  test('typing a question lights up the notes that share its words', async ({ page }) => {
+    await page.getByLabel('Your question').fill('kafka');
+    await expect(page.locator('app-map path:not(.dim)')).toHaveCount(2);
+    await page.getByLabel('Your question').fill('');
+    await expect(page.locator('app-map path.dim')).toHaveCount(0);
   });
 
-  test('a source opens its note at the quoted sentence', async ({ page }) => {
+  test('pointing at a claim brings out its note', async ({ page }) => {
     await page.locator('.examples button').nth(1).click();
     await answered(page);
-    const quote = (await sources(page).first().locator('mark').first().innerText()).trim();
-    await sources(page).first().getByRole('link').click();
-    await expect(page).toHaveURL(/\/notes\/\d+$/);
-    await expect(page.locator('mark')).toBeInViewport();
-    expect((await page.locator('mark').innerText()).trim()).toBe(quote);
+    const number = await claims(page).first().locator('sup').first().innerText();
+    await claims(page).first().hover();
+    const pointedAt = page.locator('app-map .label.quoted');
+    await expect(pointedAt.first().locator('i')).toHaveText(number);
+    await expect(page.locator('app-map .label.aside').first()).toBeAttached();
+    await page.locator('.brand').hover();
+    await expect(page.locator('app-map .label.aside')).toHaveCount(0);
   });
 
-  test('the answer is still there after opening a note and going back', async ({ page }) => {
+  test('a claim opens its note at the quoted sentence', async ({ page }) => {
+    await page.locator('.examples button').nth(1).click();
+    await answered(page);
+    await claims(page).first().hover();
+    const quote = await page.locator('app-map .label.quoted q').first().textContent();
+    await claims(page).first().click();
+    await expect(page).toHaveURL(/\/\?note=\d+$/);
+    await expect(markedSentence(page)).toHaveText(quote!);
+    await expect(markedSentence(page)).toBeInViewport();
+  });
+
+  test('the answer stays beside an open note, and Back closes the note', async ({ page }) => {
     await ask(page, ERROR_CODE);
     await answered(page);
-    const answer = await page.locator('.answer').innerText();
-    await sources(page).first().getByRole('link').click();
-    await expect(page.locator('article h1')).toBeVisible();
+    const answer = (await page.locator('.answer').textContent())!;
+    await claims(page).first().click();
+    await expect(noteTitle(page)).toBeVisible();
+    await expect(page.locator('.answer')).toHaveText(answer);
     await page.goBack();
-    await expect(page.locator('.answer')).toHaveText(answer, { useInnerText: true });
+    await expect(page.locator('app-reader')).toHaveCount(0);
+    await expect(page.locator('.answer')).toHaveText(answer);
   });
 
-  test('"How it was answered" opens, lists the passages, and closes', async ({ page }) => {
+  test('"How it got there" shows each step on the map', async ({ page }) => {
     await ask(page, ERROR_CODE);
     await answered(page);
-    await drawerButton(page).click();
-    await expect(page.locator('app-how tr.read')).toHaveCount(5);
-    await expect(page.locator('app-how .steps .name')).toHaveCount(4);
-    await drawerButton(page).click();
-    await expect(page.locator('app-how table')).toHaveCount(0);
+    const step = (name: string) => page.locator('app-how').getByRole('button', { name });
+    const lit = page.locator('app-map path:not(.dim)');
+    await expect(step('quoted')).toHaveAttribute('aria-pressed', 'true');
+    await step('compared').click();
+    await expect(lit).toHaveCount(SAMPLE_NOTES);
+    for (const name of ['shortlisted', 'read']) {
+      await step(name).click();
+      await expect(lit).toHaveCount(Number(await step(name).locator('b').innerText()));
+    }
+    await step('shortlisted').click();
+    await expect(page.locator('app-map small').first()).toContainText(/by (meaning|words)/);
   });
 
-  test('Stop cancels a question', async ({ page }) => {
+  test('Stop cancels a question and gives it back', async ({ page }) => {
     await page.route('**/api/ask*', () => {}); // never answered
     await ask(page, ERROR_CODE);
     await page.getByRole('button', { name: 'Stop' }).click();
-    await expect(mainHeading(page)).toHaveText('Ask these notes anything');
+    await expect(mainHeading(page)).toHaveText('Answers you can check');
+    await expect(page.getByLabel('Your question')).toHaveValue(ERROR_CODE);
   });
 
-  test('a second question replaces the first', async ({ page }) => {
+  test('an earlier question comes back without asking again', async ({ page }) => {
     await ask(page, ERROR_CODE);
     await answered(page);
+    const answer = (await page.locator('.answer').textContent())!;
     await ask(page, 'How do refresh tokens work?');
     await expect(mainHeading(page)).toHaveText('How do refresh tokens work?');
     await answered(page);
     await expect(page.locator('.answer')).not.toBeEmpty();
+    await page.route('**/api/ask*', (route) => route.abort());
+    await page.getByRole('button', { name: ERROR_CODE }).click();
+    await expect(page.locator('.answer')).toHaveText(answer);
+    await page.getByRole('button', { name: 'Ask something else' }).click();
+    await expect(page.getByLabel('Your question')).toBeFocused();
+    await expect(page.locator('.past li')).toHaveCount(2);
   });
 
   test('HTML in a question is shown as text and never runs', async ({ page }) => {
@@ -140,6 +169,7 @@ test.describe('when something goes wrong', () => {
     await page.goto('/');
     for (let n = 1; n <= 6; n++) {
       await ask(page, `Question ${n} about caching`);
+      await expect(mainHeading(page)).toHaveText(`Question ${n} about caching`);
       await answered(page);
     }
     await ask(page, 'One too many');
@@ -152,15 +182,16 @@ test.describe('when something goes wrong', () => {
     await expect(page.getByText("The notes couldn't be loaded.")).toBeVisible();
     await page.unroute('**/api/items*');
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.locator('.titles a')).toHaveCount(SAMPLE_NOTES);
+    await expect(cells(page)).toHaveCount(SAMPLE_NOTES);
   });
 
   for (const id of ['999999', '99999999999999999999', 'abc']) {
-    test(`/notes/${id} says the note isn't here`, async ({ page }) => {
-      await page.goto(`/notes/${id}`);
-      await expect(mainHeading(page)).toHaveText("That note isn't here");
+    test(`the address of note ${id} says it isn't here`, async ({ page }) => {
+      await page.goto(`/notes?note=${id}`);
+      await expect(noteTitle(page)).toHaveText("That note isn't here");
       await page.getByRole('link', { name: 'See all notes' }).click();
       await expect(page).toHaveURL(/\/notes$/);
+      await expect(page.locator('app-reader')).toHaveCount(0);
     });
   }
 });
@@ -168,69 +199,98 @@ test.describe('when something goes wrong', () => {
 test.describe('browsing the notes', () => {
   test.beforeEach(({ page }) => page.goto('/notes'));
 
-  test('the list and the chart show the same notes', async ({ page }) => {
+  test('the list and the map show the same notes', async ({ page }) => {
     await expect(notesInList(page)).toHaveCount(SAMPLE_NOTES);
-    await expect(page.locator('app-chart g.note')).toHaveCount(SAMPLE_NOTES);
+    await expect(cells(page)).toHaveCount(SAMPLE_NOTES);
   });
 
-  test('typing filters the list, and clearing the box restores it', async ({ page }) => {
+  test('typing filters the list and the map, and clearing restores them', async ({ page }) => {
+    const lit = page.locator('app-map path:not(.dim)');
     await page.locator('#find').fill('kafka');
     await expect(notesInList(page)).toHaveCount(2);
+    await expect(lit).toHaveCount(2);
     await page.locator('#find').fill('zzzz');
     await expect(notesInList(page)).toHaveCount(0);
     await page.locator('#find').fill('');
     await expect(notesInList(page)).toHaveCount(SAMPLE_NOTES);
+    await expect(lit).toHaveCount(SAMPLE_NOTES);
   });
 
-  test('a search drops a pin on the chart, and can be cleared', async ({ page }) => {
+  test('a search by meaning opens the passage it found, and can be cleared', async ({ page }) => {
     await page.locator('#find').fill('database connections run out');
     await page.keyboard.press('Enter');
-    await expect(page.getByText('Closest in meaning')).toBeVisible();
-    await expect(page.locator('.pin')).toBeVisible();
-    expect(await notesInList(page).count()).toBeLessThanOrEqual(8);
+    await expect(page.getByText('closest in meaning')).toBeVisible();
+    const found = await notesInList(page).count();
+    expect(found).toBeLessThanOrEqual(8);
+    await expect(page.locator('app-map path:not(.dim)')).toHaveCount(found);
+    await notesInList(page).first().click();
+    await expect(markedSentence(page)).toBeInViewport();
+    await page.getByRole('button', { name: 'Back to the map' }).click();
     await page.getByRole('button', { name: 'Show all notes' }).click();
-    await expect(page.locator('.pin')).toHaveCount(0);
     await expect(notesInList(page)).toHaveCount(SAMPLE_NOTES);
   });
 
-  test('a dot on the chart opens its note', async ({ page }) => {
-    await page.locator('app-chart g.note .dot').nth(3).click();
-    await expect(page).toHaveURL(/\/notes\/\d+$/);
-    await expect(page.locator('article h1')).toBeVisible();
+  test('a subject shows only its notes, also from the Ask page', async ({ page }) => {
+    await page.goto('/');
+    const subject = page.getByRole('button', { name: 'Databases' });
+    await subject.click();
+    await expect(page).toHaveURL(/\/notes$/);
+    await expect(subject).toHaveAttribute('aria-pressed', 'true');
+    const count = await notesInList(page).count();
+    expect(count).toBeLessThan(10);
+    await expect(page.locator('.list .s-databases')).toHaveCount(count);
+    await subject.click();
+    await expect(notesInList(page)).toHaveCount(SAMPLE_NOTES);
   });
 
-  test('no two labels on the chart overlap', async ({ page }) => {
-    await expect(page.locator('app-chart g.note text').first()).toBeVisible();
-    const overlaps = await page.locator('app-chart g.note text').evaluateAll((labels) => {
-      const boxes = labels.map((label) => ({
-        name: label.textContent,
-        ...label.getBoundingClientRect().toJSON(),
-      }));
-      return boxes.flatMap((a, i) =>
-        boxes
-          .slice(i + 1)
-          .filter(
-            (b) =>
-              Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 &&
-              Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4,
-          )
-          .map((b) => `${a.name} / ${b.name}`),
-      );
-    });
-    expect(overlaps).toEqual([]);
+  test('a cell on the map opens its note', async ({ page }) => {
+    await clickCell(page, 'On-call handbook');
+    await expect(page).toHaveURL(/\/notes\?note=\d+$/);
+    await expect(noteTitle(page)).toHaveText('On-call handbook');
+  });
+
+  test('one click closes the note, however many were opened on the way', async ({ page }) => {
+    await notesInList(page).first().getByRole('link').click();
+    const first = await noteTitle(page).innerText();
+    await page.locator('app-reader .near').first().click();
+    await expect(noteTitle(page)).not.toHaveText(first);
+    await page.locator('app-reader .near').nth(1).click();
+    await page.getByRole('button', { name: 'Back to the map' }).click();
+    await expect(page).toHaveURL(/\/notes$/);
+    await expect(page.locator('app-reader')).toHaveCount(0);
   });
 
   test('a note survives a refresh, and visitors cannot delete it', async ({ page }) => {
     const link = notesInList(page).first().getByRole('link');
-    const title = await link.innerText();
+    const title = await link.locator('b').innerText();
     await link.click();
-    await expect(page.locator('article h1')).toHaveText(title);
+    await expect(noteTitle(page)).toHaveText(title);
     await page.reload();
-    await expect(page.locator('article h1')).toHaveText(title);
+    await expect(noteTitle(page)).toHaveText(title);
     await expect(page.getByText('Delete this note')).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/notes$/);
   });
+
+  test('the old address of a note still works', async ({ page }) => {
+    const href = await notesInList(page).first().getByRole('link').getAttribute('href');
+    const id = href!.split('note=')[1];
+    await page.goto(`/notes/${id}`);
+    await expect(page).toHaveURL(new RegExp(`/notes\\?note=${id}$`));
+    await expect(noteTitle(page)).toBeVisible();
+  });
+});
+
+test('the colours follow the system until you choose, and the choice is kept', async ({ page }) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  expect(await background()).toBe('rgb(20, 23, 31)');
+  await page.getByRole('button', { name: 'Use light colours' }).click();
+  expect(await background()).toBe('rgb(255, 255, 255)');
+  await page.reload();
+  expect(await background()).toBe('rgb(255, 255, 255)');
+  await expect(page.getByRole('button', { name: 'Use dark colours' })).toBeVisible();
 });
 
 test('owner pages and unknown addresses send a visitor home', async ({ page }) => {

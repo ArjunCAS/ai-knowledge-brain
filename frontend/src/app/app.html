@@ -1,31 +1,86 @@
-<header>
-  <a class="brand" routerLink="/">Knowledge Brain</a>
-  <nav aria-label="Main">
-    <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">Ask</a>
-    <a routerLink="/notes" routerLinkActive="on">Notes</a>
-    @if (session.signedIn()) {
-      <a routerLink="/add" routerLinkActive="on">Add a note</a>
-      <a routerLink="/usage" routerLinkActive="on">Usage</a>
+<div class="left" [attr.inert]="small() && reading.noteId() ? '' : null">
+  <header>
+    <a class="brand" routerLink="/">
+      <svg viewBox="0 0 28 28" aria-hidden="true">
+        <path class="s-databases" d="M3 3h10l-2 9-8 2z" />
+        <path class="s-code" d="M17 3h8v11l-10-2z" />
+        <path class="s-ai" d="M3 18l9-2 4 9H3z" />
+        <path class="s-operations" d="M16 16l9 2v7h-5z" />
+      </svg>
+      <span>Knowledge Brain</span>
+    </a>
+    <nav aria-label="Main">
+      <a
+        routerLink="/"
+        routerLinkActive="on"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{
+          paths: 'exact',
+          queryParams: 'ignored',
+          matrixParams: 'ignored',
+          fragment: 'ignored',
+        }"
+        >Ask</a
+      >
+      <a routerLink="/notes" routerLinkActive="on" ariaCurrentWhenActive="page">Notes</a>
+      @if (session.signedIn()) {
+        <a routerLink="/add" routerLinkActive="on" ariaCurrentWhenActive="page">Add</a>
+      }
+    </nav>
+    <button
+      class="icon"
+      [attr.aria-label]="theme.dark() ? 'Use light colours' : 'Use dark colours'"
+      (click)="theme.toggle()"
+    >
+      <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
+    </button>
+    @if (!session.signedIn() && session.privateEnabled()) {
+      <button class="quiet" (click)="openSignIn()">Sign in</button>
     }
-  </nav>
-  <div class="who">
-    @if (session.signedIn()) {
+  </header>
+
+  @if (session.signedIn()) {
+    <div class="owner">
       <div class="switch" role="group" aria-label="Which notes to use">
-        <button [attr.aria-pressed]="session.isPrivate()" (click)="session.space.set('private')">
+        <button [attr.aria-pressed]="session.isPrivate()" (click)="show('private')">
           My notes
         </button>
-        <button [attr.aria-pressed]="!session.isPrivate()" (click)="session.space.set('demo')">
+        <button [attr.aria-pressed]="!session.isPrivate()" (click)="show('demo')">
           Sample notes
         </button>
       </div>
+      <a class="quiet" routerLink="/usage">Usage</a>
       <button class="quiet" (click)="signOut()">Sign out</button>
-    } @else if (session.privateEnabled()) {
-      <button class="quiet" (click)="openSignIn()">Sign in</button>
-    }
-  </div>
-</header>
+    </div>
+  }
 
-<router-outlet />
+  <main>
+    <router-outlet />
+  </main>
+</div>
+
+<section class="right" aria-label="Map of your notes" [style.--notes]="library.notes().length">
+  @if (library.failed()) {
+    <div class="message">
+      <p>The notes couldn't be loaded.</p>
+      <button class="primary" (click)="library.reload()">Try again</button>
+    </div>
+  } @else if (library.ready() && !library.notes().length) {
+    <div class="message">
+      <p>Your notes appear here as a map, with similar ones side by side.</p>
+    </div>
+  }
+  <app-map
+    #map
+    aria-hidden="true"
+    [cells]="view.cells()"
+    (picked)="reading.open($event)"
+    (hovered)="explore.hovered.set($event)"
+  />
+  @if (reading.noteId(); as id) {
+    <app-reader [id]="id" [map]="map" />
+  }
+</section>
 
 <dialog #signInDialog aria-labelledby="sign-in-title">
   <form (ngSubmit)="signIn()">

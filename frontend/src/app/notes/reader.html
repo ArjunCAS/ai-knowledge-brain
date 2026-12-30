@@ -1,0 +1,101 @@
+<article tabindex="-1" [attr.aria-label]="summary()?.title ?? 'Note'">
+  @if (note.error()) {
+    <div class="missing">
+      <h2>That note isn't here</h2>
+      <p>It may have been deleted, or it belongs to the other set of notes.</p>
+      <a class="primary" routerLink="/notes">See all notes</a>
+    </div>
+  } @else if (summary(); as n) {
+    <div class="top">
+      <p>
+        <app-icon [name]="subject() === 'none' ? 'waiting' : subject()" />
+        {{ subjectName() }}
+      </p>
+      <h2>{{ n.title }}</h2>
+      <button class="shut" aria-label="Back to the map" (click)="reading.close()">
+        <app-icon name="x" />
+      </button>
+    </div>
+    <div class="page">
+      <div class="text">
+        @if (n.status === 'pending') {
+          <div class="pending">
+            <h3>Not finished yet</h3>
+            <p>
+              The note is safe, but Gemini wasn't available to summarise it. Until that is done,
+              only exact words will find it.
+            </p>
+            <button class="primary" [disabled]="busy()" (click)="finish(n.id)">
+              {{ busy() ? 'Finishing' : 'Finish now' }}
+            </button>
+          </div>
+        }
+        @if (problem()) {
+          <p class="problem" role="alert">{{ problem() }}</p>
+        }
+        @if (n.summary) {
+          <p class="summary">{{ n.summary }}</p>
+        }
+        <p class="content">
+          @for (piece of pieces(); track $index) {
+            @if (piece.mark) {
+              <mark [class.main]="piece.mark === 'main'" [class.soft-mark]="soft()">{{
+                piece.text
+              }}</mark>
+            } @else {
+              <span>{{ piece.text }}</span>
+            }
+          }
+        </p>
+      </div>
+      <aside aria-label="About this note">
+        @if (near().length) {
+          <h3>Close in meaning</h3>
+          <ul>
+            @for (other of near(); track other.id) {
+              <li>
+                <a
+                  class="near"
+                  [routerLink]="[]"
+                  [queryParams]="{ note: other.id }"
+                  [state]="reading.step()"
+                >
+                  <span class="chip" [class]="'s-' + (other.subject ?? 'none')">
+                    <app-icon [name]="other.subject ?? 'waiting'" />
+                  </span>
+                  {{ other.title }}
+                </a>
+              </li>
+            }
+          </ul>
+        }
+        @if (n.tags.length) {
+          <h3>Tags</h3>
+          <p>{{ n.tags.join(', ') }}</p>
+        }
+        <h3>Saved</h3>
+        <p>{{ n.created_at | date: 'd MMMM y' }}</p>
+        @if (n.type === 'url' && n.source) {
+          <h3>From</h3>
+          <p class="source">
+            <a class="quiet" [href]="n.source" target="_blank" rel="noopener noreferrer">{{
+              n.source
+            }}</a>
+          </p>
+        }
+        @if (session.isPrivate()) {
+          <button class="quiet remove" (click)="askDelete()">Delete this note</button>
+        }
+      </aside>
+    </div>
+
+    <dialog #confirm aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Delete “{{ n.title }}”?</h2>
+      <p class="soft">This can't be undone.</p>
+      <div class="actions">
+        <button class="primary" [disabled]="busy()" (click)="remove(n.id)">Delete note</button>
+        <button class="quiet" (click)="keep()">Keep it</button>
+      </div>
+    </dialog>
+  }
+</article>

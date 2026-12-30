@@ -1,14 +1,17 @@
+<h1 class="title">Add a note</h1>
+<p class="lead">
+  Paste a link or write anything. It gets a summary and tags, and takes its place next to the notes
+  it's closest to.
+</p>
 <form (ngSubmit)="save()">
-  <h1>Add a note</h1>
-  <label for="text">Write or paste text, or paste a link to save the page behind it</label>
+  <label for="text">Note or link</label>
   <textarea
     id="text"
     class="field"
     name="text"
-    rows="12"
+    rows="7"
     maxlength="100000"
     required
-    autofocus
     [(ngModel)]="text"
   ></textarea>
 
@@ -25,14 +28,41 @@
   @if (problem()) {
     <p class="problem" role="alert">{{ problem() }}</p>
   }
-  <div class="actions">
-    <button class="primary" [disabled]="busy() || !text().trim()">
-      @if (busy()) {
-        {{ isLink() ? 'Reading the page' : 'Saving' }}
-      } @else {
-        {{ isLink() ? 'Save page' : 'Save note' }}
-      }
-    </button>
-    <p>It gets a summary and tags, and you can ask about it straight away.</p>
-  </div>
+  <button class="primary" [disabled]="busy() || !text().trim()">
+    @if (busy()) {
+      {{ isLink() ? 'Reading the page' : 'Saving' }}
+    } @else {
+      {{ isLink() ? 'Save page' : 'Save note' }}
+    }
+  </button>
 </form>
+<div role="status">
+  @if (saved(); as note) {
+    <p class="saved">
+      @if (note.status === 'pending') {
+        Saved, but Gemini wasn't available to summarise it. You can finish it later:
+      } @else {
+        Saved, and placed on the map:
+      }
+      <a
+        class="quiet"
+        [routerLink]="[]"
+        [queryParams]="{ note: note.id }"
+        [state]="reading.step()"
+        >{{ note.title }}</a
+      >
+    </p>
+    @if (closest(); as other) {
+      <p>
+        The closest note is
+        <a
+          class="quiet"
+          [routerLink]="[]"
+          [queryParams]="{ note: other.id }"
+          [state]="reading.step()"
+          >{{ other.title }}</a
+        >
+      </p>
+    }
+  }
+</div>
