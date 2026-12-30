@@ -101,8 +101,18 @@ In a third:
 cd frontend && npm install && npm start    # http://localhost:4200
 ```
 
-Tests: `python -m pytest` in `backend/`, `npm test` in `frontend/`. If Windows blocks `npm run build` with an error
-about a native binding, set `NG_BUILD_OPTIMIZE_CHUNKS=0`.
+If Windows blocks `npm run build` with an error about a native binding, set `NG_BUILD_OPTIMIZE_CHUNKS=0`.
+
+## Tests
+
+| Where | Command | What it covers |
+|---|---|---|
+| `backend/` | `python -m pytest` | Search, citations, privacy, limits, fetching, the MCP server |
+| `frontend/` | `npm test` | Reading the answer stream, cutting text into quotes, chart labels |
+| `e2e/` | `npm test` | The built app in Chrome and Edge: visitor, owner, phone size, keyboard, accessibility, bad input, Gemini down |
+
+None of them need a Gemini key. The browser tests need Chrome and Edge installed, `npm install` in `devdb/` and `e2e/`,
+and `npm run build` in `frontend/`. They start their own servers and a throwaway database.
 
 **Use it from Claude Code** (full paths):
 

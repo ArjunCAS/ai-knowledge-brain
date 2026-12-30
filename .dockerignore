@@ -8,6 +8,7 @@
 .vscode
 .ruff_cache
 devdb
+e2e
 frontend/dist
 frontend/.angular
 backend/tests

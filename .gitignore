@@ -28,3 +28,7 @@ backend/evals/cache/
 .pytest_cache/
 .ruff_cache/
 devdb/*.log
+
+# Playwright
+test-results/
+playwright-report/

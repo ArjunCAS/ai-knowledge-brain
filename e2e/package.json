@@ -1,0 +1,20 @@
+{
+  "name": "brain-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Playwright tests: the built app in a real browser, with a throwaway database and a pretend model.",
+  "scripts": {
+    "test": "playwright test",
+    "test:gemini": "playwright test --config gemini.config.ts",
+    "format": "prettier --write ."
+  },
+  "prettier": {
+    "printWidth": 100,
+    "singleQuote": true
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "prettier": "^3.8.1"
+  }
+}
