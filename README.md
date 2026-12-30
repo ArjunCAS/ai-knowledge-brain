@@ -68,6 +68,8 @@ Full tables, failures and caveats are in [RESULTS.md](backend/evals/RESULTS.md).
 
 - Rate limits are kept in memory, so they work for one server process.
 - Pages that need JavaScript or a login can't be saved.
+- Quotes are matched by words. If the answer is in a different language from the note, no sentence is highlighted and
+  the reader gets the warning instead.
 - On the free tier, saving many notes in a row hits Gemini's per-minute limit. A note is still saved and can be
   finished later.
 

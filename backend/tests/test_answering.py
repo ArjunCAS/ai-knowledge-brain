@@ -90,3 +90,39 @@ def test_a_note_cannot_close_its_own_block():
     assert prompt.count(f"</{tag}>") == 1
     assert '"><note' not in prompt
     assert build_prompt("q", [evil]) != prompt  # the tag changes every time
+
+
+@pytest.mark.parametrize(
+    ("claim", "note", "quote"),
+    [
+        (
+            "வீட்டு வாடகை மாதம் பதினைந்தாயிரம் ரூபாய்",
+            "மின்சார கட்டணம் தனி. வீட்டு வாடகை மாதம் பதினைந்தாயிரம் ரூபாய். சாவி அலமாரியில் உள்ளது.",
+            "வீட்டு வாடகை மாதம் பதினைந்தாயிரம் ரூபாய்.",
+        ),
+        (
+            "किराया हर महीने पाँच तारीख को देना है",
+            "चाबी अलमारी में है। किराया हर महीने पाँच तारीख को देना है। बिजली का बिल अलग है।",
+            "किराया हर महीने पाँच तारीख को देना है।",
+        ),
+        ("Le café ferme à 18 heures", "Il pleut. Le café ferme à 18 heures. Prenez un parapluie.", None),
+    ],
+    ids=["tamil", "hindi", "french"],
+)
+def test_quotes_are_found_in_other_languages(claim, note, quote):
+    start, end, support = find_quote(claim, note)
+    assert note[start:end] == (quote or "Le café ferme à 18 heures.")
+    assert support == 1
+
+
+def test_hindi_sentences_are_separate_claims():
+    note = passage("चाबी अलमारी में है। बिजली का बिल अलग है।")
+    parser, events = run("चाबी अलमारी में है। बिजली का बिल अलग है [1]।", 3, [note])
+    cite = next(d for name, d in events if name == "cite")
+    assert parser.text[cite["start"] : cite["end"]] == "बिजली का बिल अलग है"
+    source = cite["sources"][0]
+    assert note.text[source["quote_start"] : source["quote_end"]] == "बिजली का बिल अलग है।"
+
+
+def test_an_answer_in_another_language_points_at_no_sentence():
+    assert find_quote("தொட்டி செப்டம்பர் மாதம் சுத்தம் செய்யப்பட்டது", "The tank was cleaned in September.") == (0, 0, 0.0)

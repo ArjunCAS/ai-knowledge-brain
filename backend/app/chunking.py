@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 MAX_CHARS = 500  # about 110 tokens; measured against 350, 700 and 900 in evals/RESULTS.md
 OVERLAP_CHARS = 150  # repeated from the previous chunk, so a fact on the border survives
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
+SENTENCE_END = re.compile(r"(?<=[.!?।])\s+|\n+")  # । ends a sentence in Hindi
 
 
 @dataclass(frozen=True)
@@ -24,7 +24,7 @@ class Slice:
 def sentence_spans(text: str) -> list[tuple[int, int]]:
     """(start, end) of each sentence or line, without the whitespace between them."""
     spans, pos = [], 0
-    for gap in _SENTENCE_END.finditer(text):
+    for gap in SENTENCE_END.finditer(text):
         if text[pos : gap.start()].strip():
             spans.append((pos, gap.start()))
         pos = gap.end()

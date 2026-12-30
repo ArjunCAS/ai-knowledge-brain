@@ -10,9 +10,10 @@ from the note, and a claim with no matching sentence is flagged as weak.
 import re
 import secrets
 import time
+import unicodedata
 from collections.abc import Iterator
 
-from app.chunking import sentence_spans
+from app.chunking import SENTENCE_END, sentence_spans
 from app.llm import get_llm
 from app.retrieval import Passage, retrieve
 from app.tracking import track
@@ -61,9 +62,24 @@ _STOP = frozenset(
 )
 
 
+def _split(text: str) -> list[str]:
+    """The words of a text in any language.
+
+    Not \\w+: Tamil and Hindi vowel signs are marks, not letters, so it would cut words at them.
+    """
+    out = []
+    for ch in unicodedata.normalize("NFC", text.lower()):
+        kind = unicodedata.category(ch)
+        if ch == "_" or kind[0] in "LMN":  # letters, marks, numbers
+            out.append(ch)
+        elif kind != "Cf":  # invisible joiners and soft hyphens sit inside a word
+            out.append(" ")
+    return "".join(out).split()
+
+
 def _words(text: str) -> set[str]:
     out = set()
-    for word in re.findall(r"[a-z0-9_]+", text.lower()):
+    for word in _split(text):
         if word in _STOP or (len(word) < 2 and not word.isdigit()):
             continue
         out.add(re.sub(r"(ing|ed|es|s)$", "", word) if len(word) > 4 else word)
@@ -88,13 +104,12 @@ def find_quote(claim: str, passage: str) -> tuple[int, int, float]:
         pair = support(s, e)
         if pair >= best[2] + 0.2:  # a second sentence has to earn its place
             best = (s, e, pair)
-    return best
+    return best if best[2] else (0, 0, 0.0)  # nothing in common: point at no sentence, not at a random one
 
 
 # --- pulling [1] markers out of a stream ------------------------------------
 
 _MARKER = re.compile(r"\[\s*(\d+(?:\s*,\s*\d+)*)\s*\]")
-_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
 def utf16_len(text: str) -> int:
@@ -188,7 +203,7 @@ class CitationParser:
     def _new_claim(self) -> tuple[int, int] | None:
         """The last sentence written since the previous citation."""
         start, end = self._last_end, len(self.text)
-        for gap in _BREAK.finditer(self.text, start, end):
+        for gap in SENTENCE_END.finditer(self.text, start, end):
             if re.search(r"\w", self.text[gap.end() : end]):
                 start = gap.end()
         lead = re.match(r"[^\w\"'`(]*", self.text[start:end])
