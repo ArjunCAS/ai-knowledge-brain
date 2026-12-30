@@ -18,6 +18,8 @@ from sqlmodel import Field, SQLModel
 from app.config import settings
 
 Space = Literal["demo", "private"]
+# What a note is about. A fixed list, because the map gives each one its own colour.
+Subject = Literal["operations", "databases", "systems", "web", "code", "security", "ai", "everyday"]
 
 
 def clean_text(value: Any) -> Any:
@@ -50,6 +52,7 @@ class Item(SQLModel, table=True):
     source: str | None = None  # the URL, when type == 'url'
     summary: str | None = None
     tags: list[str] = Field(default_factory=list, sa_column=Column(JSONB, nullable=False))
+    subject: str | None = None  # one of Subject, chosen along with the tags
     # 'pending' = saved, but Gemini failed before it was summarised and embedded.
     status: str = "ready"
     created_at: datetime = _created_at()
@@ -112,6 +115,7 @@ class ItemSummary(SQLModel):
     source: str | None
     summary: str | None
     tags: list[str]
+    subject: str | None
     status: str
     created_at: datetime
 

@@ -79,7 +79,7 @@ def test_save_read_and_delete(owner):
     made = owner.post("/api/items", json={"title": "SSE", "content": "Server-sent events go one way."})
     assert made.status_code == 201
     item = made.json()
-    assert item["status"] == "ready" and item["summary"] and item["tags"]
+    assert item["status"] == "ready" and item["summary"] and item["tags"] and item["subject"]
     assert owner.get(f"/api/items/{item['id']}?space=private").json()["content"].startswith("Server-sent")
     assert owner.delete(f"/api/items/{item['id']}").status_code == 204
     assert owner.get("/api/items?space=private").json() == []
@@ -102,7 +102,7 @@ def test_a_note_survives_gemini_being_down(owner, monkeypatch):
         assert made.status_code == 201 and item["status"] == "pending" and item["title"] == "Kafka keeps messages."
         assert owner.post(f"/api/items/{item['id']}/finish").status_code == 503
     done = owner.post(f"/api/items/{item['id']}/finish").json()
-    assert done["status"] == "ready" and done["summary"]
+    assert done["status"] == "ready" and done["summary"] and done["subject"]
     found = owner.post("/api/search?space=private", json={"q": "kafka messages"}).json()["results"]
     assert found[0]["similarity"] is not None
 
@@ -155,17 +155,15 @@ def test_long_questions_are_refused(visitor):
     assert visitor.post("/api/ask", json={"q": "x" * 501}).status_code == 422
 
 
-def test_chart_places_similar_notes_together(visitor, add):
+def test_the_map_places_similar_notes_together(visitor, add):
     for n in range(3):
         add(f"Kafka {n}", f"kafka partition consumer offset broker {n}")
         add(f"Rice {n}", f"rice water boil kitchen salt {n}")
-    chart = visitor.get("/api/map").json()
-    xs = {pt["title"]: pt["x"] for pt in chart["points"]}
-    kafka, rice = [xs[f"Kafka {n}"] for n in range(3)], [xs[f"Rice {n}"] for n in range(3)]
+    titles = {n["id"]: n["title"] for n in visitor.get("/api/items").json()}
+    points = {titles[p["id"]]: p for p in visitor.get("/api/map").json()["points"]}
+    kafka, rice = [points[f"Kafka {n}"]["x"] for n in range(3)], [points[f"Rice {n}"]["x"] for n in range(3)]
     assert max(kafka) < min(rice) or max(rice) < min(kafka)
-    pin = visitor.post("/api/search", json={"q": "kafka consumer offset"}).json()["pin"]
-    middle = lambda v: sum(v) / 3  # noqa: E731
-    assert abs(pin["x"] - middle(kafka)) < abs(pin["x"] - middle(rice))
+    assert {titles[i] for i in points["Kafka 0"]["near"][:2]} == {"Kafka 1", "Kafka 2"}
 
 
 def test_finish_embeds_every_chunk_of_a_long_note(add, monkeypatch):

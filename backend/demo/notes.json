@@ -8,7 +8,8 @@
       "http",
       "networking",
       "api"
-    ]
+    ],
+    "subject": "web"
   },
   {
     "title": "WebSockets basics",
@@ -20,7 +21,8 @@
       "web development",
       "real time",
       "protocol"
-    ]
+    ],
+    "subject": "web"
   },
   {
     "title": "RAG in two steps",
@@ -31,7 +33,8 @@
       "llm",
       "ai",
       "data retrieval"
-    ]
+    ],
+    "subject": "ai"
   },
   {
     "title": "Cosine similarity vs dot product",
@@ -42,7 +45,8 @@
       "linear algebra",
       "machine learning",
       "embeddings"
-    ]
+    ],
+    "subject": "ai"
   },
   {
     "title": "HNSW vector index",
@@ -54,7 +58,8 @@
       "machine learning",
       "databases",
       "algorithms"
-    ]
+    ],
+    "subject": "ai"
   },
   {
     "title": "Redis caching patterns",
@@ -65,7 +70,8 @@
       "caching",
       "databases",
       "software architecture"
-    ]
+    ],
+    "subject": "databases"
   },
   {
     "title": "HTTP caching headers",
@@ -76,7 +82,8 @@
       "web development",
       "caching",
       "performance"
-    ]
+    ],
+    "subject": "web"
   },
   {
     "title": "Angular signals",
@@ -88,7 +95,8 @@
       "rxjs",
       "web development",
       "reactivity"
-    ]
+    ],
+    "subject": "web"
   },
   {
     "title": "RxJS switchMap vs mergeMap",
@@ -99,7 +107,8 @@
       "javascript",
       "reactive programming",
       "observables"
-    ]
+    ],
+    "subject": "web"
   },
   {
     "title": "JWT authentication",
@@ -110,7 +119,8 @@
       "authentication",
       "security",
       "api"
-    ]
+    ],
+    "subject": "security"
   },
   {
     "title": "Sliding window pattern",
@@ -121,7 +131,8 @@
       "data structures",
       "optimization",
       "programming"
-    ]
+    ],
+    "subject": "code"
   },
   {
     "title": "Two pointers pattern",
@@ -131,7 +142,8 @@
       "algorithms",
       "programming",
       "data structures"
-    ]
+    ],
+    "subject": "code"
   },
   {
     "title": "Dependency inversion principle",
@@ -143,7 +155,8 @@
       "clean code",
       "nestjs",
       "solid"
-    ]
+    ],
+    "subject": "code"
   },
   {
     "title": "Kafka consumers: team runbook",
@@ -155,7 +168,8 @@
       "messaging",
       "runbook",
       "distributed systems"
-    ]
+    ],
+    "subject": "systems"
   },
   {
     "title": "Deploy checklist: Railway",
@@ -166,7 +180,8 @@
       "deployment",
       "devops",
       "backend"
-    ]
+    ],
+    "subject": "operations"
   },
   {
     "title": "PostgreSQL indexes",
@@ -178,7 +193,8 @@
       "indexing",
       "performance",
       "sql"
-    ]
+    ],
+    "subject": "databases"
   },
   {
     "title": "Python GIL",
@@ -190,7 +206,8 @@
       "multiprocessing",
       "gil",
       "programming"
-    ]
+    ],
+    "subject": "code"
   },
   {
     "title": "Prompt injection",
@@ -202,7 +219,8 @@
       "owasp",
       "ai safety",
       "prompt injection"
-    ]
+    ],
+    "subject": "ai"
   },
   {
     "title": "Kafka vs RabbitMQ",
@@ -214,7 +232,8 @@
       "rabbitmq",
       "architecture",
       "data streams"
-    ]
+    ],
+    "subject": "systems"
   },
   {
     "title": "Docker troubleshooting",
@@ -225,7 +244,8 @@
       "containers",
       "debugging",
       "devops"
-    ]
+    ],
+    "subject": "operations"
   },
   {
     "title": "Git: undoing commits",
@@ -236,7 +256,8 @@
       "version control",
       "programming",
       "workflow"
-    ]
+    ],
+    "subject": "code"
   },
   {
     "title": "Alerting basics",
@@ -248,7 +269,8 @@
       "prometheus",
       "observability",
       "incidents"
-    ]
+    ],
+    "subject": "operations"
   },
   {
     "title": "Python asyncio",
@@ -259,7 +281,8 @@
       "async",
       "concurrency",
       "programming"
-    ]
+    ],
+    "subject": "code"
   },
   {
     "title": "OAuth 2.0 flows",
@@ -270,7 +293,8 @@
       "authentication",
       "security",
       "api"
-    ]
+    ],
+    "subject": "security"
   },
   {
     "title": "Database migrations",
@@ -281,7 +305,8 @@
       "software engineering",
       "migrations",
       "deployment"
-    ]
+    ],
+    "subject": "databases"
   },
   {
     "title": "Postmortem: checkout outage, 14 March",
@@ -293,7 +318,8 @@
       "databases",
       "checkout",
       "engineering"
-    ]
+    ],
+    "subject": "operations"
   },
   {
     "title": "Postmortem: search latency, 2 June",
@@ -304,7 +330,8 @@
       "search engineering",
       "latency",
       "postmortem"
-    ]
+    ],
+    "subject": "operations"
   },
   {
     "title": "On-call handbook",
@@ -316,7 +343,8 @@
       "engineering",
       "devops",
       "handbook"
-    ]
+    ],
+    "subject": "operations"
   },
   {
     "title": "System design: URL shortener",
@@ -328,7 +356,8 @@
       "architecture",
       "caching",
       "databases"
-    ]
+    ],
+    "subject": "systems"
   },
   {
     "title": "LLM apps: cost, latency and limits",
@@ -338,7 +367,8 @@
       "llm",
       "cost optimization",
       "performance tuning"
-    ]
+    ],
+    "subject": "ai"
   },
   {
     "title": "Designing Data-Intensive Applications: replication",
@@ -350,7 +380,8 @@
       "replication",
       "consistency",
       "architecture"
-    ]
+    ],
+    "subject": "databases"
   },
   {
     "title": "Ooty and Coonoor, four days",
@@ -362,7 +393,8 @@
       "coonoor",
       "itinerary",
       "nilgiris"
-    ]
+    ],
+    "subject": "everyday"
   },
   {
     "title": "Filter coffee, finally right",
@@ -374,7 +406,8 @@
       "recipe",
       "south indian",
       "beverage"
-    ]
+    ],
+    "subject": "everyday"
   },
   {
     "title": "Payment gateway error codes",
@@ -385,6 +418,7 @@
       "api",
       "troubleshooting",
       "fintech"
-    ]
+    ],
+    "subject": "operations"
   }
 ]

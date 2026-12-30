@@ -32,10 +32,10 @@ def save(payload: ItemCreate, space: str) -> Item:
         raise ValueError("Write something to save.")
 
     llm = get_llm()
-    summary, tags, vectors, status = None, [], None, "pending"
+    summary, tags, subject, vectors, status = None, [], None, None, "pending"
     try:
         about = llm.enrich(content, space)
-        title, summary, tags = title or about.title, about.summary, about.tags
+        title, summary, tags, subject = title or about.title, about.summary, about.tags, about.subject
     except LLMUnavailable:
         title = title or content.splitlines()[0][:80]
     slices = chunk_text(content)
@@ -47,7 +47,7 @@ def save(payload: ItemCreate, space: str) -> Item:
             pass
     item = Item(
         space=space, type=payload.type, title=title[:200], content=content,
-        source=payload.source, summary=summary, tags=tags, status=status,
+        source=payload.source, summary=summary, tags=tags, subject=subject, status=status,
     )  # fmt: skip
     return db.add_item(item, slices, vectors)
 
@@ -56,6 +56,6 @@ def finish(item: Item) -> None:
     """Complete a pending note. Raises LLMUnavailable if the model is still down."""
     if item.summary is None:
         about = get_llm().enrich(item.content, item.space)
-        item.summary, item.tags = about.summary, about.tags
+        item.summary, item.tags, item.subject = about.summary, about.tags, about.subject
     vectors = _embed(item.title, db.chunk_texts(item.id), item.space)
-    db.finish_item(item.id, item.summary, item.tags, vectors)
+    db.finish_item(item, vectors)

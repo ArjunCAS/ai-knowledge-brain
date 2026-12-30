@@ -42,6 +42,8 @@ def init_db() -> None:
     SQLModel.metadata.create_all(engine)
     with engine.begin() as conn:
         conn.execute(text("CREATE INDEX IF NOT EXISTS chunk_ts_idx ON chunk USING gin (ts)"))
+        # create_all makes missing tables, but never changes one that already exists.
+        conn.execute(text("ALTER TABLE item ADD COLUMN IF NOT EXISTS subject VARCHAR"))
 
 
 # --- items -----------------------------------------------------------------
@@ -68,12 +70,12 @@ def add_item(item: Item, slices: list[Slice], vectors: list[list[float]] | None)
     return item
 
 
-def finish_item(item_id: int, summary: str, tags: list[str], vectors: list[list[float]]) -> None:
+def finish_item(item: Item, vectors: list[list[float]]) -> None:
     """Fill in what was missing on a 'pending' note."""
     with Session(engine) as session:
-        item = session.get_one(Item, item_id)
-        item.summary, item.tags, item.status = summary, tags, "ready"
-        chunks = session.exec(select(Chunk).where(Chunk.item_id == item_id).order_by(Chunk.position))
+        saved = session.get_one(Item, item.id)
+        saved.summary, saved.tags, saved.subject, saved.status = item.summary, item.tags, item.subject, "ready"
+        chunks = session.exec(select(Chunk).where(Chunk.item_id == item.id).order_by(Chunk.position))
         for chunk, vector in zip(chunks.all(), vectors, strict=True):
             chunk.embedding = vector
         session.commit()

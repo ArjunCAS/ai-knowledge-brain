@@ -162,19 +162,20 @@ def delete_item(item_id: int):
 
 @api.get("/map")
 def get_map(space: ReadSpace):
-    return brainmap.chart(space)
+    """Where each note sits, and which notes are closest to it."""
+    return {"points": brainmap.points(space)}
 
 
 @api.post("/search")
 def search(payload: Question, space: ReadSpace, request: Request):
-    """The best passages, and where the search lands on the chart."""
+    """The best passage of each note that fits."""
     guard_demo(request, space)
     try:
         vector = get_llm().embed([payload.q], space, "query")[0]
     except LLMUnavailable as e:
         raise HTTPException(503, str(e)) from e
     best = retrieval.pick(retrieval.search(payload.q, vector, space), 8, per_item=1)
-    return {"results": [p.as_dict() for p in best], "pin": brainmap.locate(vector, space)}
+    return {"results": [p.as_dict() for p in best]}
 
 
 def sse(events: Iterator[tuple[str, dict]]) -> Iterator[str]:

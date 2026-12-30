@@ -1,8 +1,8 @@
 """Load the sample notes into the public demo. Run from backend/:  python -m demo.seed
 
 Safe to run on every deploy: it does nothing when the notes, the chunking and the embedding
-model are the same as last time. Summaries and tags are stored in notes.json, so this only
-costs a few embedding requests.
+model are the same as last time. Summaries, tags and subjects are stored in notes.json, so
+this only costs a few embedding requests.
 """
 
 import hashlib
@@ -24,7 +24,9 @@ NOTES = Path(__file__).parent / "notes.json"
 
 def fingerprint(notes: list[dict]) -> str:
     """Changes when anything that affects the stored rows changes."""
-    pieces = [[n["title"], [c.text for c in chunk_text(n["content"])], n.get("summary"), n.get("tags")] for n in notes]
+    pieces = [
+        [n["title"], [c.text for c in chunk_text(n["content"])], n["summary"], n["tags"], n["subject"]] for n in notes
+    ]
     raw = json.dumps([get_llm().embed_model, settings.embed_dim, pieces], ensure_ascii=False)
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
@@ -46,7 +48,7 @@ def seed(force: bool = False) -> str:
     for note, parts in zip(notes, slices):
         item = Item(
             space="demo", title=note["title"], content=note["content"],
-            summary=note.get("summary"), tags=note.get("tags", []),
+            summary=note["summary"], tags=note["tags"], subject=note["subject"],
         )  # fmt: skip
         db.add_item(item, parts, [next(vectors) for _ in parts])
     db.set_setting("demo_version", version)

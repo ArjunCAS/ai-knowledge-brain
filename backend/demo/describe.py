@@ -1,4 +1,4 @@
-"""Write the summary and tags of any sample note that has none. Run from backend/:  python -m demo.describe
+"""Write the summary, tags and subject of any sample note that has none. Run from backend/:  python -m demo.describe
 
 They are saved in notes.json and committed, so a deploy never has to generate them. Notes that
 already have a summary are skipped, so a run that hits the free quota can be continued.
@@ -22,7 +22,7 @@ def describe() -> None:
         except LLMUnavailable as e:
             print(f"stopped at {note['title']!r}: {e}")
             break
-        note["summary"], note["tags"] = made.summary, made.tags
+        note["summary"], note["tags"], note["subject"] = made.summary, made.tags, made.subject
         NOTES.write_text(json.dumps(notes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"{sum(1 for n in notes if n.get('summary'))} of {len(notes)} notes have a summary")
 
