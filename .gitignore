@@ -32,3 +32,4 @@ devdb/*.log
 # Playwright
 test-results/
 playwright-report/
+.neon
