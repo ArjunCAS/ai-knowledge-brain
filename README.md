@@ -134,6 +134,6 @@ The `Dockerfile` builds everything into one image. Set these on the host:
 | `DATABASE_URL` | A Postgres with pgvector. On Neon, use the direct connection string, not the `-pooler` one |
 | `GEMINI_API_KEY` | Your key |
 | `BRAIN_PASSCODE`, `SESSION_SECRET` | Long random values. Without both, only the demo works |
-| `BEHIND_PROXY` | `true` if the host puts a proxy in front, so that rate limits see each visitor's address |
+| `CLIENT_IP_HEADER` | The header where the host puts the visitor's address, so that limits count per visitor. On Railway: `X-Real-IP` |
 
 Tables are created and the sample notes loaded on the first start. The health check is `/api/health`.

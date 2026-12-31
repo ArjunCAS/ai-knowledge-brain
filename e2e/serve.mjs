@@ -22,7 +22,7 @@ const env = {
   BRAIN_PASSCODE: 'open sesame',
   SESSION_SECRET: 'test-secret',
   SECURE_COOKIES: 'false',
-  BEHIND_PROXY: 'true', // lets each test be a different visitor
+  CLIENT_IP_HEADER: 'X-Forwarded-For', // lets each test be a different visitor
   DEMO_ASKS_PER_MINUTE: '6',
   DEMO_ASKS_PER_DAY: '5000',
 };

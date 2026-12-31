@@ -32,8 +32,9 @@ class Settings:
         self.session_secret: str = os.getenv("SESSION_SECRET", "")
         self.secure_cookies: bool = _flag("SECURE_COOKIES", "false")  # true behind https
 
-        # True when a host's proxy sits in front, so the visitor's IP comes from its header.
-        self.behind_proxy: bool = _flag("BEHIND_PROXY", "false")
+        # The header where the host's proxy puts the visitor's IP, which differs per host.
+        # Empty = no proxy in front, so use the address of the connection.
+        self.client_ip_header: str = os.getenv("CLIENT_IP_HEADER", "").strip()
 
         # Public demo limits: they protect the free Gemini quota.
         self.demo_asks_per_minute: int = int(os.getenv("DEMO_ASKS_PER_MINUTE", "6"))

@@ -69,6 +69,25 @@ def test_passcode_guessing_is_slowed(visitor):
     assert codes == [401] * 5 + [429] * 2
 
 
+def guess(visitor, *addresses: str) -> int:
+    headers = [("X-Real-IP", a) for a in addresses]
+    return visitor.post("/api/session", json={"passcode": "wrong"}, headers=headers).status_code
+
+
+def test_behind_a_proxy_each_visitor_has_their_own_limit(visitor, monkeypatch):
+    monkeypatch.setattr(settings, "client_ip_header", "X-Real-IP")
+    assert [guess(visitor, "203.0.113.1") for _ in range(6)] == [401] * 5 + [429]
+    assert guess(visitor, "203.0.113.2") == 401
+
+
+def test_sending_a_fake_address_does_not_reset_the_limit(visitor, monkeypatch):
+    # No proxy: the header is never read.
+    assert [guess(visitor, f"10.0.0.{n}") for n in range(6)] == [401] * 5 + [429]
+    # Behind one: the visitor's own header comes first, the proxy's last.
+    monkeypatch.setattr(settings, "client_ip_header", "X-Real-IP")
+    assert [guess(visitor, f"10.0.0.{n}", "203.0.113.1") for n in range(6)] == [401] * 5 + [429]
+
+
 def test_no_passcode_means_no_private_brain(visitor, monkeypatch):
     monkeypatch.setattr(settings, "passcode", "")
     assert visitor.post("/api/session", json={"passcode": ""}).status_code == 404

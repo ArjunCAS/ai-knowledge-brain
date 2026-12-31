@@ -63,11 +63,13 @@ def require_owner(request: Request) -> None:
 
 
 def client_ip(request: Request) -> str:
-    # Visitors can put anything in X-Forwarded-For; only the last entry was added by our
-    # host's proxy. The daily total below still holds if a host does this differently.
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if settings.behind_proxy and forwarded:
-        return forwarded.split(",")[-1].strip()
+    # Behind a proxy every connection comes from the proxy, so all visitors would share one
+    # limit. Its header has the real address. Visitors can send that header too, so only the
+    # last value counts: that is the one the proxy added.
+    if settings.client_ip_header:
+        sent = ",".join(request.headers.getlist(settings.client_ip_header))
+        if address := sent.split(",")[-1].strip():
+            return address
     return request.client.host if request.client else "unknown"
 
 
